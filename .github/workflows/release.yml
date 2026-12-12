@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       release_notes:
-        description: "Release notes (leave blank to read from tag/CHANGELOG.md or save as draft)"
+        description: "Release notes (leave blank to use tag message, CHANGELOG.md, or auto-generated notes)"
         required: false
         type: string
 
@@ -37,22 +37,24 @@ jobs:
 
       - name: Validate manifest and referenced files
         run: |
-          python3 -c "
+          python3 - <<'EOF'
           import json, os
-          with open('manifest.json', 'r', encoding='utf-8') as f:
+
+          with open("manifest.json", "r", encoding="utf-8") as f:
               manifest = json.load(f)
-          assert manifest['manifest_version'] == 3, 'Expected MV3'
+
+          assert manifest["manifest_version"] == 3, "Expected MV3"
           paths = [
-              manifest['action']['default_popup'],
-              *manifest['action']['default_icon'].values(),
-              *manifest['icons'].values(),
-              *manifest['content_scripts'][0]['js'],
-              *manifest['content_scripts'][0]['css'],
+              manifest["action"]["default_popup"],
+              *manifest["action"]["default_icon"].values(),
+              *manifest["icons"].values(),
+              *manifest["content_scripts"][0]["js"],
+              *manifest["content_scripts"][0]["css"],
           ]
           for p in paths:
-              assert os.path.isfile(p), f'Missing file: {p}'
-          print(f'Verified manifest v{manifest[\"version\"]} and {len(paths)} referenced files.')
-          "
+              assert os.path.isfile(p), f"Missing file: {p}"
+          print(f'Verified manifest v{manifest["version"]} and {len(paths)} referenced files.')
+          EOF
 
       - name: Check JavaScript syntax
         run: |
@@ -85,14 +87,16 @@ jobs:
             if [ -n "${TAG_MSG}" ]; then
               NOTES="${TAG_MSG}"
             elif [ -f CHANGELOG.md ]; then
-              NOTES="$(python3 -c "
+              NOTES="$(python3 - "$VERSION" <<'EOF'
           import re, sys
+
           ver = sys.argv[1]
-          text = open('CHANGELOG.md', encoding='utf-8').read()
-          m = re.search(rf'^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)', text, re.M | re.S)
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
           if m:
               print(m.group(1).strip())
-          " "$VERSION")"
+          EOF
+              )"
             fi
           fi
 
@@ -101,7 +105,6 @@ jobs:
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_notes=false" >> "$GITHUB_OUTPUT"
-            echo "No release notes provided for ${TAG}; creating a draft release so you can add notes before publishing." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Publish GitHub Release with notes
@@ -113,11 +116,11 @@ jobs:
           body_path: release-notes.md
           draft: false
 
-      - name: Create Draft GitHub Release (needs notes)
+      - name: Publish GitHub Release with auto-generated notes
         if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.prep.outputs.has_notes != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
           files: dist/yt-sidebar-*.zip
           generate_release_notes: true
-          draft: true
+          draft: false

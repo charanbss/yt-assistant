@@ -10,7 +10,7 @@ All notable changes to **YT Sidebar** are documented in this file.
 - **Popup Theme Selector**: Added **Auto** (matches OS/browser theme), **Dark**, and **Light** theme options to the extension popup.
 - **Keyboard Shortcuts & ARIA Navigation**: Added `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` shortcuts on watch pages, plus `ArrowLeft` / `ArrowRight` / `Home` / `End` navigation on the sidebar tablist.
 - **Playlist & Live Chat Handling**: Keeps collapsible playlists at the top of **Suggestions** mode; places Live Chat in a collapsible section at the top of **Comments** mode (keeping `iframe#chatframe` mounted without reloading), auto-collapses Live Chat when scrolling down comments and reopens on scroll back up, renames the tab to **Chat & Comments**, and syncs with YouTube's Live Chat buttons.
-- **GitHub Actions CI & Release Prompting**: Added `.github/workflows/release.yml` with `workflow_dispatch` inputs (`tag`, `release_notes`), tag-annotation/`CHANGELOG.md` extraction, and automatic **Draft** creation when a new tag has no release notes yet.
+- **GitHub Actions CI & Auto-Release**: Added `.github/workflows/release.yml` with `workflow_dispatch` inputs (`tag`, `release_notes`), tag-annotation/`CHANGELOG.md` extraction, and automatic release publishing (`draft: false`).
 
 ## [1.2.0] - 2026-12-12
 
