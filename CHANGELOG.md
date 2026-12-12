@@ -2,10 +2,10 @@
 
 All notable changes to **YT Sidebar** are documented in this file.
 
-## [1.3.1] - 2026-12-12
+## [1.3.2] - 2026-12-12
 
 ### Added & Fixed
-- **Extension On/Off Toggle**: Added a master **Enable YT Sidebar** toggle in the popup (applying on reload or next `youtube.com` load).
+- **Power Toggle & Redesigned Popup**: Replaced the separate enable toggle with a clean power icon button at the top right of the popup and unified the settings layout (applying on reload or next `youtube.com` load).
 - **Equal-Width Sidebar Tabs & Level Alignment**: Made all three sidebar tabs equal width (`repeat(3, minmax(0, 1fr))`) and aligned the sidebar switcher level with the top of the video player.
 - **Zero-Jump Ask AI Tab**: Added a main-world scroll guard (`src/scroll-guard.js`) so clicking **Ask AI** never scrolls the page in the first place.
 - **Streamlined Keyboard Shortcuts**: Kept `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` shortcuts while removing ARIA tablist arrow-key navigation.
