@@ -1,13 +1,36 @@
-/* YouTube Sidebar Enhancer - Clean 3-mode switcher: Comments, Suggestions, Ask AI */
+/* YT Sidebar - Clean 3-mode switcher: Suggestions, Comments, Ask AI */
 
-/* Hide video suggestions sidebar when in Comments or Ask AI mode */
+/* Hide video suggestions and playlist per mode */
 html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary #related,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy:not([hidden]) #secondary #related {
+html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary #playlist,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy:not([hidden]) #secondary #related,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy:not([hidden]) #secondary #playlist {
   display: none !important;
 }
 
+/* Ensure #secondary can host off-flow hidden chat without breaking layout */
+html[data-yt-cs-mode] ytd-watch-flexy:not([hidden]) #secondary {
+  position: relative;
+}
+
+/* Keep Live Chat iframe mounted with real dimensions (never 0x0 or display:none) when hidden or collapsed */
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy:not([hidden]) #secondary ytd-live-chat-frame#chat,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy:not([hidden]) #secondary ytd-live-chat-frame#chat,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary ytd-live-chat-frame#chat.yt-cs-chat-collapsed {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 340px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+  margin: 0 !important;
+}
+
 /* Sticky sidebar with fixed top switcher in all 3 modes (2-column desktop) */
-html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner {
+html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary {
+  align-self: flex-start;
   position: sticky;
   top: calc(var(--ytd-masthead-height, 56px) + 16px);
   max-height: calc(100vh - var(--ytd-masthead-height, 56px) - 32px);
@@ -17,14 +40,105 @@ html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fulls
   box-sizing: border-box;
 }
 
-html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #yt-cs-control-bar {
+html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #yt-cs-control-bar {
+  order: -10;
   flex-shrink: 0;
 }
 
+html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #secondary-inner {
+  order: 3;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Flex ordering inside #secondary / #secondary-inner without moving #chat in the DOM */
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #playlist {
+  order: 1;
+  flex-shrink: 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related {
+  order: 2;
+}
+
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels {
+  order: 1;
+}
+
+/* Collapsible Live Chat section at the top of Comments mode */
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #yt-cs-chat-bar {
+  order: 1;
+  flex-shrink: 0;
+}
+
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-live-chat-frame#chat:not(.yt-cs-chat-collapsed):not([collapsed]) {
+  order: 2;
+  flex: 0 0 auto;
+  height: 340px;
+  max-height: 45vh;
+  min-height: 180px;
+  width: 100%;
+  margin: 0 0 10px 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-live-chat-frame#chat[collapsed]:not(.yt-cs-chat-collapsed) {
+  order: 2;
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0 0 10px 0;
+}
+
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments {
+  order: 4;
+}
+
+.yt-cs-chat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  border: none;
+  border-radius: 8px;
+  background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, 0.05));
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  font-family: "Roboto", "Arial", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+html[dark] .yt-cs-chat-bar {
+  background: var(--yt-spec-badge-chip-background, rgba(255, 255, 255, 0.08));
+  color: var(--yt-spec-text-primary, #f1f1f1);
+}
+
+.yt-cs-chat-bar:hover {
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.yt-cs-chat-chevron {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
 /* Independently scrollable suggestions, comments, and Ask AI containers */
-html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #related,
-html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #panels {
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels {
   display: block;
   flex: 1 1 auto;
   min-height: 0;
@@ -38,40 +152,40 @@ html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not(
 }
 
 /* Webkit scrollbar styling */
-html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #related::-webkit-scrollbar,
-html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #panels::-webkit-scrollbar {
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related::-webkit-scrollbar,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments::-webkit-scrollbar,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels::-webkit-scrollbar {
   width: 6px;
 }
 
-html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #related::-webkit-scrollbar-track,
-html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-track,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #panels::-webkit-scrollbar-track {
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related::-webkit-scrollbar-track,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments::-webkit-scrollbar-track,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels::-webkit-scrollbar-track {
   background: transparent;
 }
 
-html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #related::-webkit-scrollbar-thumb,
-html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-thumb,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #panels::-webkit-scrollbar-thumb {
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related::-webkit-scrollbar-thumb,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments::-webkit-scrollbar-thumb,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels::-webkit-scrollbar-thumb {
   background-color: rgba(128, 128, 128, 0.4);
   border-radius: 9999px;
 }
 
-html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #related::-webkit-scrollbar-thumb:hover,
-html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner ytd-comments#comments::-webkit-scrollbar-thumb:hover,
-html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary-inner #panels::-webkit-scrollbar-thumb:hover {
+html[data-yt-cs-mode="suggestions"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #related::-webkit-scrollbar-thumb:hover,
+html[data-yt-cs-mode="comments"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary ytd-comments#comments::-webkit-scrollbar-thumb:hover,
+html[data-yt-cs-mode="ask"] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary #panels::-webkit-scrollbar-thumb:hover {
   background-color: rgba(128, 128, 128, 0.65);
 }
 
 /* Ensure comments fit cleanly inside the sidebar width */
-html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary-inner ytd-comments#comments {
+html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary ytd-comments#comments {
   width: 100%;
   max-width: 100%;
   margin-top: 0;
   box-sizing: border-box;
 }
 
-html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary-inner ytd-comments#comments ytd-comments-header-renderer {
+html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary ytd-comments#comments ytd-comments-header-renderer {
   margin-top: 0;
   margin-bottom: 16px;
 }
@@ -79,7 +193,7 @@ html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary-inner 
 /* Clean 3-mode segmented switcher bar */
 .yt-cs-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 4px;
   padding: 4px;
   margin-bottom: 12px;
@@ -108,6 +222,8 @@ html[dark] .yt-cs-bar {
   transition: background-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
   text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 html[dark] .yt-cs-tab {

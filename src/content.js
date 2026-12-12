@@ -3,6 +3,7 @@
 
   const MODE_KEY = 'ytSidebarMode';
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
+  const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
   const MODES = ['suggestions', 'comments', 'ask'];
   const MODE_LABELS = {
     suggestions: 'Suggestions',
@@ -12,14 +13,28 @@
 
   const PLACEHOLDER_ID = 'yt-cs-comments-placeholder';
   const BAR_ID = 'yt-cs-control-bar';
+  const CHAT_BAR_ID = 'yt-cs-chat-bar';
   const ASK_NOTICE_ID = 'yt-cs-ask-notice';
 
+  const compactFormatter = new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+
   let currentMode = 'suggestions';
+  let autoExpandDesc = true;
   let syncScheduled = false;
   let lastScrollDispatch = 0;
   let askTriggeredForUrl = '';
   let wasAskPanelExpanded = false;
+  let isChatCollapsed = false;
+  let autoCollapsedByScroll = false;
+  let lastAutoCollapseTime = 0;
+  let prevCommentsScrollTop = 0;
+  let sawCollapsedChat = false;
+  let lastHasChat = false;
   let descriptionExpandedForUrl = '';
+  let cachedCommentCount = '';
   const boundScrollContainers = new WeakSet();
 
   function normalizeMode(mode) {
@@ -38,7 +53,102 @@
     return document.querySelector('ytd-watch-flexy:not([hidden])') || document.querySelector('ytd-watch-flexy');
   }
 
-  function ensureControlBar(secondaryInner) {
+  function formatCompactCount(rawText) {
+    if (!rawText) {
+      return '';
+    }
+    const match = rawText.replace(/,/g, '').match(/\d+/);
+    if (!match) {
+      return '';
+    }
+    const num = Number(match[0]);
+    if (!Number.isFinite(num) || num <= 0) {
+      return '';
+    }
+    return compactFormatter.format(num);
+  }
+
+  function updateCommentCount(flexy) {
+    const countEl = flexy?.querySelector('ytd-comments#comments ytd-comments-header-renderer #count');
+    if (!countEl) {
+      return;
+    }
+    cachedCommentCount = formatCompactCount(countEl.textContent || '');
+  }
+
+  function findLiveChatFrame(flexy) {
+    const chatEl = flexy?.querySelector('ytd-live-chat-frame#chat');
+    if (!chatEl || chatEl.hasAttribute('hidden')) {
+      return null;
+    }
+    if (chatEl.childElementCount === 0) {
+      return null;
+    }
+    return chatEl;
+  }
+
+  function findLiveChatButton(flexy) {
+    const buttons = flexy?.querySelectorAll(
+      '#above-the-fold button, #actions button, ytd-watch-metadata button, #flexible-item-buttons button, #top-level-buttons-computed button'
+    );
+    if (!buttons) {
+      return null;
+    }
+    for (const btn of buttons) {
+      if (btn.hasAttribute('hidden') || btn.closest('[hidden]') || btn.offsetParent === null) {
+        continue;
+      }
+      const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
+      const text = (btn.textContent || '').trim().toLowerCase();
+      if (
+        text === 'live chat' ||
+        text === 'show chat' ||
+        text === 'show chat replay' ||
+        label === 'live chat' ||
+        label === 'show chat' ||
+        label === 'show chat replay'
+      ) {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function isLiveChatButtonTarget(target, flexy) {
+    if (!(target instanceof Element) || !flexy) {
+      return false;
+    }
+    const btn = target.closest('button, yt-button-shape, ytd-button-renderer');
+    if (!btn) {
+      return false;
+    }
+    const liveChatBtn = findLiveChatButton(flexy);
+    if (liveChatBtn && (btn === liveChatBtn || btn.contains(liveChatBtn) || liveChatBtn.contains(btn))) {
+      return true;
+    }
+    const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
+    const text = (btn.textContent || '').trim().toLowerCase();
+    return Boolean(
+      btn.closest('#above-the-fold, #actions, ytd-watch-metadata') &&
+      (text === 'live chat' || text === 'show chat' || text === 'show chat replay' || label.includes('live chat') || label.includes('show chat'))
+    );
+  }
+
+  function hasLiveChatOption(flexy) {
+    return Boolean(findLiveChatFrame(flexy) || findLiveChatButton(flexy));
+  }
+
+  function activateModeFromUser(mode) {
+    if (mode === 'ask') {
+      askTriggeredForUrl = '';
+      wasAskPanelExpanded = false;
+    }
+    setModeState(mode);
+  }
+
+  function ensureControlBar(secondary, flexy) {
+    updateCommentCount(flexy);
+
     let bar = document.getElementById(BAR_ID);
     if (!bar) {
       bar = document.createElement('div');
@@ -55,25 +165,52 @@
         btn.setAttribute('role', 'tab');
         btn.textContent = MODE_LABELS[mode];
         btn.addEventListener('click', () => {
-          if (mode === 'ask') {
-            askTriggeredForUrl = '';
-            wasAskPanelExpanded = false;
-          }
-          setModeState(mode);
+          activateModeFromUser(mode);
         });
         bar.appendChild(btn);
       }
+
+      bar.addEventListener('keydown', (event) => {
+        const currentIndex = MODES.indexOf(currentMode);
+        let nextIndex = -1;
+        if (event.key === 'ArrowRight') {
+          nextIndex = (currentIndex + 1) % MODES.length;
+        } else if (event.key === 'ArrowLeft') {
+          nextIndex = (currentIndex - 1 + MODES.length) % MODES.length;
+        } else if (event.key === 'Home') {
+          nextIndex = 0;
+        } else if (event.key === 'End') {
+          nextIndex = MODES.length - 1;
+        }
+        if (nextIndex !== -1) {
+          event.preventDefault();
+          const nextMode = MODES[nextIndex];
+          activateModeFromUser(nextMode);
+          const nextTab = bar.querySelector(`.yt-cs-tab[data-mode="${nextMode}"]`);
+          if (nextTab) {
+            nextTab.focus();
+          }
+        }
+      });
     }
 
+    const hasChat = hasLiveChatOption(flexy);
+    lastHasChat = hasChat;
     const tabs = bar.querySelectorAll('.yt-cs-tab');
     for (const tab of tabs) {
-      const isActive = tab.dataset.mode === currentMode;
+      const mode = tab.dataset.mode;
+      const isActive = mode === currentMode;
       tab.classList.toggle('active', isActive);
       tab.setAttribute('aria-selected', String(isActive));
+      tab.setAttribute('tabindex', isActive ? '0' : '-1');
+      if (mode === 'comments') {
+        const baseLabel = hasChat ? 'Chat & Comments' : 'Comments';
+        tab.textContent = cachedCommentCount ? `${baseLabel} (${cachedCommentCount})` : baseLabel;
+      }
     }
 
-    if (bar.parentElement !== secondaryInner || secondaryInner.firstElementChild !== bar) {
-      secondaryInner.insertBefore(bar, secondaryInner.firstChild);
+    if (bar.parentElement !== secondary || secondary.firstElementChild !== bar) {
+      secondary.insertBefore(bar, secondary.firstChild);
     }
   }
 
@@ -96,6 +233,40 @@
         if (!isWatchPage()) {
           return;
         }
+
+        if (container.id === 'comments' && currentMode === 'comments') {
+          const st = container.scrollTop;
+          const now = Date.now();
+          const chatEl = findLiveChatFrame(getWatchFlexy());
+          const hasOpenNativeChat = Boolean(chatEl && !chatEl.hasAttribute('collapsed'));
+
+          if (
+            hasOpenNativeChat &&
+            !isChatCollapsed &&
+            st > 40 &&
+            st > prevCommentsScrollTop &&
+            container.scrollHeight > container.clientHeight + 60
+          ) {
+            autoCollapsedByScroll = true;
+            isChatCollapsed = true;
+            lastAutoCollapseTime = now;
+            scheduleSync();
+          } else if (
+            hasOpenNativeChat &&
+            isChatCollapsed &&
+            autoCollapsedByScroll &&
+            st <= 4 &&
+            st < prevCommentsScrollTop &&
+            now - lastAutoCollapseTime > 400
+          ) {
+            autoCollapsedByScroll = false;
+            isChatCollapsed = false;
+            scheduleSync();
+          }
+
+          prevCommentsScrollTop = st;
+        }
+
         const nearBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 400;
         if (!nearBottom) {
           return;
@@ -165,8 +336,13 @@
   }
 
   function findAskButton(flexy) {
-    const buttons = flexy.querySelectorAll('#above-the-fold button, #actions button, ytd-watch-metadata button, #flexible-item-buttons button, #top-level-buttons-computed button');
+    const buttons = flexy.querySelectorAll(
+      '#above-the-fold button, #actions button, ytd-watch-metadata button, #flexible-item-buttons button, #top-level-buttons-computed button'
+    );
     for (const btn of buttons) {
+      if (btn.hasAttribute('hidden') || btn.closest('[hidden]') || btn.offsetParent === null) {
+        continue;
+      }
       const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
       const text = (btn.textContent || '').trim().toLowerCase();
       if (text === 'ask' || label === 'ask' || label.startsWith('ask ')) {
@@ -211,13 +387,8 @@
       notice.className = 'yt-cs-ask-notice';
       notice.textContent = 'Ask AI is not available for this video or account.';
     }
-    const bar = document.getElementById(BAR_ID);
     if (notice.parentElement !== secondaryInner) {
-      if (bar && bar.parentElement === secondaryInner) {
-        secondaryInner.insertBefore(notice, bar.nextSibling);
-      } else {
-        secondaryInner.appendChild(notice);
-      }
+      secondaryInner.insertBefore(notice, secondaryInner.firstChild);
     }
   }
 
@@ -266,12 +437,17 @@
   }
 
   function ensureDescriptionExpanded(flexy) {
+    if (!autoExpandDesc) {
+      return;
+    }
     const currentUrl = window.location.href;
     if (descriptionExpandedForUrl === currentUrl) {
       return;
     }
 
-    const expander = flexy.querySelector('ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander');
+    const expander = flexy.querySelector(
+      'ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander'
+    );
     if (!expander) {
       return;
     }
@@ -288,6 +464,67 @@
     }
   }
 
+  function removeChatBar() {
+    const chatBar = document.getElementById(CHAT_BAR_ID);
+    if (chatBar && chatBar.parentElement) {
+      chatBar.remove();
+    }
+  }
+
+  function ensureChatSection(flexy) {
+    const chatEl = findLiveChatFrame(flexy);
+    if (!chatEl || !chatEl.parentElement) {
+      removeChatBar();
+      return;
+    }
+
+    const chatParent = chatEl.parentElement;
+
+    let chatBar = document.getElementById(CHAT_BAR_ID);
+    if (!chatBar) {
+      chatBar = document.createElement('button');
+      chatBar.type = 'button';
+      chatBar.id = CHAT_BAR_ID;
+      chatBar.className = 'yt-cs-chat-bar';
+
+      const label = document.createElement('span');
+      label.textContent = 'Live Chat';
+
+      const chevron = document.createElement('span');
+      chevron.className = 'yt-cs-chat-chevron';
+
+      chatBar.appendChild(label);
+      chatBar.appendChild(chevron);
+
+      chatBar.addEventListener('click', () => {
+        isChatCollapsed = !isChatCollapsed;
+        autoCollapsedByScroll = false;
+        const activeChat = findLiveChatFrame(getWatchFlexy());
+        if (!isChatCollapsed && activeChat && activeChat.hasAttribute('collapsed')) {
+          const toggleBtn = activeChat.querySelector('#show-hide-button button');
+          if (toggleBtn) {
+            toggleBtn.click();
+          }
+        }
+        scheduleSync();
+      });
+    }
+
+    const effectiveCollapsed = isChatCollapsed || chatEl.hasAttribute('collapsed');
+    chatBar.setAttribute('aria-expanded', String(!effectiveCollapsed));
+    const chevron = chatBar.querySelector('.yt-cs-chat-chevron');
+    if (chevron) {
+      chevron.textContent = effectiveCollapsed ? '▸' : '▾';
+    }
+
+    chatEl.classList.toggle('yt-cs-chat-collapsed', isChatCollapsed);
+
+    // Insert chatBar without ever moving chatEl in the DOM (moving chatEl unloads iframe#chatframe)
+    if (chatBar.parentElement !== chatParent) {
+      chatParent.insertBefore(chatBar, chatEl);
+    }
+  }
+
   function syncState() {
     syncScheduled = false;
     document.documentElement.dataset.ytCsMode = currentMode;
@@ -295,6 +532,7 @@
     const flexy = getWatchFlexy();
     if (!isWatchPage() || !flexy) {
       removeControlBar();
+      removeChatBar();
       removeAskNotice();
       restoreComments();
       return;
@@ -302,22 +540,26 @@
 
     ensureDescriptionExpanded(flexy);
 
+    const secondary = flexy.querySelector('#secondary');
     const secondaryInner = flexy.querySelector('#secondary #secondary-inner');
-    if (secondaryInner) {
-      ensureControlBar(secondaryInner);
+    if (secondary) {
+      ensureControlBar(secondary, flexy);
     }
 
     if (currentMode === 'comments') {
       closeAskPanel(flexy);
+      ensureChatSection(flexy);
       if (secondaryInner) {
         moveCommentsToSidebar(flexy, secondaryInner);
       }
     } else if (currentMode === 'ask') {
+      removeChatBar();
       restoreComments();
       if (secondaryInner) {
         activateAskMode(flexy, secondaryInner);
       }
     } else {
+      removeChatBar();
       closeAskPanel(flexy);
       restoreComments();
       const relatedEl = flexy.querySelector('#secondary #related');
@@ -342,7 +584,7 @@
 
   function initStorage() {
     try {
-      chrome.storage.sync.get([MODE_KEY, LEGACY_ENABLED_KEY], (result) => {
+      chrome.storage.sync.get([MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY], (result) => {
         if (result[MODE_KEY]) {
           currentMode = normalizeMode(result[MODE_KEY]);
         } else if (Object.prototype.hasOwnProperty.call(result, LEGACY_ENABLED_KEY)) {
@@ -350,24 +592,72 @@
         } else {
           currentMode = 'suggestions';
         }
+        autoExpandDesc = Object.prototype.hasOwnProperty.call(result, AUTO_EXPAND_KEY)
+          ? Boolean(result[AUTO_EXPAND_KEY])
+          : true;
         scheduleSync();
       });
     } catch {
       currentMode = 'suggestions';
+      autoExpandDesc = true;
       scheduleSync();
     }
+  }
+
+  function isTypingTarget(target) {
+    if (!(target instanceof Element)) {
+      return false;
+    }
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
   }
 
   function initObservers() {
     const onNavigate = () => {
       askTriggeredForUrl = '';
       wasAskPanelExpanded = false;
+      isChatCollapsed = false;
+      autoCollapsedByScroll = false;
+      lastAutoCollapseTime = 0;
+      prevCommentsScrollTop = 0;
+      sawCollapsedChat = false;
+      lastHasChat = false;
       descriptionExpandedForUrl = '';
+      cachedCommentCount = '';
       scheduleSync();
     };
 
     window.addEventListener('yt-navigate-finish', onNavigate, { passive: true });
     window.addEventListener('yt-page-data-updated', scheduleSync, { passive: true });
+
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
+        if (!isWatchPage() || isTypingTarget(event.target)) {
+          return;
+        }
+
+        const key = event.key.toLowerCase();
+        if (key === '1') {
+          event.preventDefault();
+          activateModeFromUser('suggestions');
+        } else if (key === '2') {
+          event.preventDefault();
+          activateModeFromUser('comments');
+        } else if (key === '3') {
+          event.preventDefault();
+          activateModeFromUser('ask');
+        } else if (key === 's') {
+          event.preventDefault();
+          const nextMode = MODES[(MODES.indexOf(currentMode) + 1) % MODES.length];
+          activateModeFromUser(nextMode);
+        }
+      },
+      true
+    );
 
     document.addEventListener(
       'click',
@@ -396,6 +686,46 @@
             askTriggeredForUrl = window.location.href;
             wasAskPanelExpanded = false;
             setModeState('ask');
+            return;
+          }
+
+          if (isLiveChatButtonTarget(target, flexy)) {
+            isChatCollapsed = false;
+            autoCollapsedByScroll = false;
+            const chatEl = findLiveChatFrame(flexy);
+            if (chatEl && chatEl.hasAttribute('collapsed')) {
+              const showBtn = chatEl.querySelector('#show-hide-button button');
+              if (showBtn) {
+                showBtn.click();
+              }
+            }
+            if (currentMode !== 'comments') {
+              setModeState('comments');
+            } else {
+              scheduleSync();
+            }
+            return;
+          }
+
+          // Clicking YouTube's native "Show chat" / "Hide chat" button inside #chat
+          const chatEl = findLiveChatFrame(flexy);
+          if (chatEl) {
+            const nativeChatBtn = target.closest('#show-hide-button button, #show-hide-button yt-button-shape');
+            if (nativeChatBtn && chatEl.contains(nativeChatBtn)) {
+              if (chatEl.hasAttribute('collapsed')) {
+                isChatCollapsed = false;
+                autoCollapsedByScroll = false;
+                if (currentMode !== 'comments') {
+                  setModeState('comments');
+                } else {
+                  scheduleSync();
+                }
+              } else {
+                isChatCollapsed = true;
+                autoCollapsedByScroll = false;
+                scheduleSync();
+              }
+            }
           }
         }
       },
@@ -407,20 +737,30 @@
         return;
       }
       const flexy = getWatchFlexy();
+      const secondary = flexy?.querySelector('#secondary');
       const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
       const bar = document.getElementById(BAR_ID);
 
-      if (secondaryInner && (!bar || bar.parentElement !== secondaryInner)) {
+      if (secondary && (!bar || bar.parentElement !== secondary || secondary.firstElementChild !== bar)) {
         scheduleSync();
         return;
       }
 
-      if (descriptionExpandedForUrl !== window.location.href) {
-        const expander = flexy?.querySelector('ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander');
+      if (autoExpandDesc && descriptionExpandedForUrl !== window.location.href) {
+        const expander = flexy?.querySelector(
+          'ytd-watch-metadata #description-inline-expander, #above-the-fold ytd-text-inline-expander#description-inline-expander'
+        );
         if (expander && !expander.hasAttribute('is-expanded')) {
           scheduleSync();
           return;
         }
+      }
+
+      const prevCount = cachedCommentCount;
+      updateCommentCount(flexy);
+      if (cachedCommentCount !== prevCount) {
+        scheduleSync();
+        return;
       }
 
       const askPanel = findAskPanel(flexy);
@@ -445,7 +785,33 @@
         return;
       }
 
+      const chatEl = findLiveChatFrame(flexy);
+      const hasChatNow = hasLiveChatOption(flexy);
+      if (hasChatNow !== lastHasChat) {
+        scheduleSync();
+        return;
+      }
+
+      if (chatEl) {
+        const isNativeCollapsed = chatEl.hasAttribute('collapsed');
+        if (isNativeCollapsed) {
+          sawCollapsedChat = true;
+        } else if (sawCollapsedChat) {
+          sawCollapsedChat = false;
+          isChatCollapsed = false;
+          if (currentMode !== 'comments') {
+            setModeState('comments');
+            return;
+          }
+        }
+      }
+
       if (currentMode === 'comments' && secondaryInner) {
+        const chatBar = document.getElementById(CHAT_BAR_ID);
+        if ((chatEl && (!chatBar || chatBar.parentElement !== chatEl.parentElement)) || (!chatEl && chatBar)) {
+          scheduleSync();
+          return;
+        }
         const commentsEl = flexy?.querySelector('ytd-comments#comments');
         if (commentsEl && !secondaryInner.contains(commentsEl)) {
           scheduleSync();
@@ -458,7 +824,7 @@
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['visibility'],
+        attributeFilter: ['visibility', 'collapsed', 'hidden', 'src'],
       });
     };
 

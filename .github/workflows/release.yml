@@ -1,0 +1,123 @@
+name: CI and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.3.0)"
+        required: true
+        type: string
+      release_notes:
+        description: "Release notes (leave blank to read from tag/CHANGELOG.md or save as draft)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate manifest and referenced files
+        run: |
+          python3 -c "
+          import json, os
+          with open('manifest.json', 'r', encoding='utf-8') as f:
+              manifest = json.load(f)
+          assert manifest['manifest_version'] == 3, 'Expected MV3'
+          paths = [
+              manifest['action']['default_popup'],
+              *manifest['action']['default_icon'].values(),
+              *manifest['icons'].values(),
+              *manifest['content_scripts'][0]['js'],
+              *manifest['content_scripts'][0]['css'],
+          ]
+          for p in paths:
+              assert os.path.isfile(p), f'Missing file: {p}'
+          print(f'Verified manifest v{manifest[\"version\"]} and {len(paths)} referenced files.')
+          "
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/content.js
+          node --check src/popup.js
+
+      - name: Prepare release package and notes
+        id: prep
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+
+          mkdir -p dist
+          zip -r "dist/yt-sidebar-${VERSION}.zip" manifest.json icons src
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          NOTES=""
+          if [ -n "${INPUT_NOTES}" ]; then
+            NOTES="${INPUT_NOTES}"
+          else
+            TAG_MSG="$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || true)"
+            if [ -n "${TAG_MSG}" ]; then
+              NOTES="${TAG_MSG}"
+            elif [ -f CHANGELOG.md ]; then
+              NOTES="$(python3 -c "
+          import re, sys
+          ver = sys.argv[1]
+          text = open('CHANGELOG.md', encoding='utf-8').read()
+          m = re.search(rf'^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)', text, re.M | re.S)
+          if m:
+              print(m.group(1).strip())
+          " "$VERSION")"
+            fi
+          fi
+
+          if [ -n "${NOTES}" ]; then
+            printf '%s\n' "${NOTES}" > release-notes.md
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+            echo "No release notes provided for ${TAG}; creating a draft release so you can add notes before publishing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish GitHub Release with notes
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.prep.outputs.has_notes == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prep.outputs.tag }}
+          files: dist/yt-sidebar-*.zip
+          body_path: release-notes.md
+          draft: false
+
+      - name: Create Draft GitHub Release (needs notes)
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.prep.outputs.has_notes != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prep.outputs.tag }}
+          files: dist/yt-sidebar-*.zip
+          generate_release_notes: true
+          draft: true

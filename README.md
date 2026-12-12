@@ -5,9 +5,11 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
 ## Features
 
 - **Scoped to `youtube.com` only**: Runs exclusively on `https://www.youtube.com/*` and `https://youtube.com/*`.
-- **Clean 3-mode sidebar switcher**: Switch between **Suggestions**, **Comments**, and **Ask AI** directly from the top of the sidebar.
-- **Default view in popup**: Choose your default tab from the extension popup with an option to reload the active `youtube.com` tab or apply on the next reload.
-- **Synced with YouTube's Ask AI**: Clicking the Ask AI button below the video switches to the **Ask AI** tab, and closing the Ask box with **X** returns to **Suggestions**.
+- **Clean 3-mode sidebar switcher**: Switch between **Suggestions**, **Comments**, and **Ask AI** directly from the top of the sidebar (with a compact comment count badge like `1.7K` when > 0, and **Chat & Comments** when live chat is available).
+- **Popup preferences**: Choose your default tab, toggle **Auto-expand description** (enabled by default), and switch the **Popup theme** (`Auto` / `Dark` / `Light`), with an option to reload the active `youtube.com` tab or apply on the next reload.
+- **Keyboard shortcuts & accessibility**: Use `Alt+1` (Suggestions), `Alt+2` (Comments), `Alt+3` (Ask AI), `Alt+S` (cycle tabs), or `ArrowLeft` / `ArrowRight` when focused on the switcher.
+- **Playlist & Live Chat aware**: Keeps collapsible playlists at the top of **Suggestions** mode, and places Live Chat in a collapsible section at the top of **Comments** mode.
+- **Synced with YouTube's Ask AI & Live Chat**: Clicking **Ask** or **Live chat** below the video switches to **Ask AI** or **Comments** respectively, and closing the Ask box with **X** returns to **Suggestions**.
 - **Pinned switcher in Comments & Ask AI modes**: The top switcher stays fixed in view while you scroll through comments or Ask AI, and scrolls naturally with the page when **Suggestions** is active.
 - **Independent scrolling**: Uses `overscroll-behavior: contain` in **Comments** and **Ask AI** modes so scrolling the sidebar does not scroll the video player out of view.
 - **Preserves YouTube functionality**:
