@@ -10,7 +10,7 @@
   const MODES = ['suggestions', 'comments', 'ask'];
   const THEMES = ['auto', 'dark', 'light'];
 
-  const extEnabledCheckbox = document.getElementById('ext-enabled-checkbox');
+  const powerBtn = document.getElementById('power-btn');
   const extStatusSub = document.getElementById('ext-status-sub');
   const settingsGroup = document.getElementById('settings-group');
   const modeButtons = Array.from(document.querySelectorAll('.seg-btn'));
@@ -49,7 +49,9 @@
   }
 
   function updateExtEnabledUI(enabled) {
-    extEnabledCheckbox.checked = enabled;
+    powerBtn.classList.toggle('active', enabled);
+    powerBtn.setAttribute('aria-pressed', String(enabled));
+    powerBtn.title = enabled ? 'Disable YT Sidebar' : 'Enable YT Sidebar';
     extStatusSub.textContent = enabled ? 'Active on youtube.com' : 'Disabled on youtube.com';
     settingsGroup.classList.toggle('disabled', !enabled);
   }
@@ -112,15 +114,13 @@
     updateThemeUI(savedTheme);
   });
 
-  extEnabledCheckbox.addEventListener('change', () => {
-    const nextEnabled = extEnabledCheckbox.checked;
+  powerBtn.addEventListener('click', () => {
+    const nextEnabled = !savedExtEnabled;
+    savedExtEnabled = nextEnabled;
     updateExtEnabledUI(nextEnabled);
-    if (nextEnabled !== savedExtEnabled) {
-      savedExtEnabled = nextEnabled;
-      chrome.storage.sync.set({ [EXT_ENABLED_KEY]: nextEnabled }, () => {
-        showBanner();
-      });
-    }
+    chrome.storage.sync.set({ [EXT_ENABLED_KEY]: nextEnabled }, () => {
+      showBanner();
+    });
   });
 
   for (const btn of modeButtons) {

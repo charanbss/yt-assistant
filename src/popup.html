@@ -9,70 +9,66 @@
 <body>
   <main class="popup">
     <header class="header">
-      <img src="../icons/icon48.png" alt="Extension icon" class="logo" />
-      <div class="title-group">
-        <h1 class="title">YT Sidebar</h1>
-        <p class="subtitle">youtube.com only</p>
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="YT Sidebar" class="logo" />
+        <div class="title-group">
+          <h1 class="title">YT Sidebar</h1>
+          <p id="ext-status-sub" class="subtitle">Active on youtube.com</p>
+        </div>
       </div>
+      <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Sidebar">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v8" />
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+        </svg>
+      </button>
     </header>
 
-    <section class="card">
-      <div class="toggle-row">
-        <div class="toggle-info">
-          <span class="toggle-label">Enable YT Sidebar</span>
-          <span id="ext-status-sub" class="toggle-sub">Active on youtube.com</span>
-        </div>
-        <label class="switch" aria-label="Enable YT Sidebar">
-          <input type="checkbox" id="ext-enabled-checkbox" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-    </section>
-
-    <div id="settings-group" class="settings-group">
-      <section class="card">
-        <span class="section-label">Default sidebar view</span>
+    <section id="settings-group" class="card settings-group">
+      <div class="field">
+        <span class="field-label">Default sidebar view</span>
         <div class="segmented" role="group" aria-label="Default sidebar view">
           <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
           <button type="button" class="seg-btn" data-mode="comments">Comments</button>
           <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
         </div>
-      </section>
+      </div>
 
-      <section class="card">
-        <div class="toggle-row">
-          <div class="toggle-info">
-            <span class="toggle-label">Auto-expand description</span>
-            <span class="toggle-sub">Expand video details automatically</span>
-          </div>
-          <label class="switch" aria-label="Auto-expand description">
-            <input type="checkbox" id="auto-expand-checkbox" checked />
-            <span class="slider"></span>
-          </label>
+      <div class="divider"></div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-label">Auto-expand description</span>
+          <span class="toggle-sub">Show full video details on load</span>
         </div>
-      </section>
-    </div>
-
-    <section class="card">
-      <span class="section-label">Popup theme</span>
-      <div class="segmented" role="group" aria-label="Popup theme">
-        <button type="button" class="theme-btn" data-theme="auto">Auto</button>
-        <button type="button" class="theme-btn" data-theme="dark">Dark</button>
-        <button type="button" class="theme-btn" data-theme="light">Light</button>
+        <label class="switch" aria-label="Auto-expand description">
+          <input type="checkbox" id="auto-expand-checkbox" checked />
+          <span class="slider"></span>
+        </label>
       </div>
     </section>
 
     <section id="apply-banner" class="banner" hidden>
-      <p id="banner-text" class="banner-text">Settings saved. Applies on next youtube.com reload.</p>
+      <p id="banner-text" class="banner-text">Settings saved. Reload to apply.</p>
       <div id="banner-actions" class="banner-actions">
         <button type="button" id="reload-btn" class="btn-primary">Reload YouTube</button>
         <button type="button" id="dismiss-btn" class="btn-secondary">Next reload</button>
       </div>
     </section>
 
-    <p class="hint">
-      Shortcuts on watch pages: <code>Alt+1</code> / <code>Alt+2</code> / <code>Alt+3</code> or <code>Alt+S</code> to cycle tabs.
-    </p>
+    <footer class="footer">
+      <div class="theme-row">
+        <span class="theme-label">Theme</span>
+        <div class="theme-pills" role="group" aria-label="Popup theme">
+          <button type="button" class="theme-btn" data-theme="auto">Auto</button>
+          <button type="button" class="theme-btn" data-theme="dark">Dark</button>
+          <button type="button" class="theme-btn" data-theme="light">Light</button>
+        </div>
+      </div>
+      <p class="hint">
+        Shortcuts: <code>Alt+1</code> <code>Alt+2</code> <code>Alt+3</code> · Cycle: <code>Alt+S</code>
+      </p>
+    </footer>
   </main>
   <script src="popup.js"></script>
 </body>
