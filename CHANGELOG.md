@@ -4,11 +4,13 @@ All notable changes to **YT Sidebar** are documented in this file.
 
 ## [1.3.2] - 2026-12-12
 
-### Added & Fixed
-- **Power Toggle & Redesigned Popup**: Replaced the separate enable toggle with a clean power icon button at the top right of the popup and unified the settings layout (applying on reload or next `youtube.com` load).
-- **Equal-Width Sidebar Tabs & Level Alignment**: Made all three sidebar tabs equal width (`repeat(3, minmax(0, 1fr))`) and aligned the sidebar switcher level with the top of the video player.
-- **Zero-Jump Ask AI Tab**: Added a main-world scroll guard (`src/scroll-guard.js`) so clicking **Ask AI** never scrolls the page in the first place.
-- **Streamlined Keyboard Shortcuts**: Kept `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` shortcuts while removing ARIA tablist arrow-key navigation.
+### Added & Improved
+- **Extension Power Toggle & Redesigned Popup**: Added a circular power icon button at the top right of the popup to enable/disable **YT Sidebar** (applying on reload or next `youtube.com` load) and unified the popup settings into a cleaner, compact layout.
+- **Equal-Width Sidebar Tabs & Level Alignment**: Made all three sidebar tabs equal width (`repeat(3, minmax(0, 1fr))`) with hover tooltips for truncated labels, and leveled the sidebar switcher cleanly with the top of the video player.
+
+### Fixed
+- **Zero-Jump Ask AI Tab**: Added a lightweight main-world scroll guard (`src/scroll-guard.js`) so clicking **Ask AI** never scrolls the page in the first place.
+- **Streamlined Keyboard Shortcuts**: Kept `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` watch-page shortcuts while removing ARIA tablist arrow-key navigation.
 
 ## [1.3.0] - 2026-12-12
 
