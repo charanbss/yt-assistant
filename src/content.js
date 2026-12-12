@@ -18,6 +18,7 @@
   let syncScheduled = false;
   let lastScrollDispatch = 0;
   let askTriggeredForUrl = '';
+  let wasAskPanelExpanded = false;
   let descriptionExpandedForUrl = '';
   const boundScrollContainers = new WeakSet();
 
@@ -56,6 +57,7 @@
         btn.addEventListener('click', () => {
           if (mode === 'ask') {
             askTriggeredForUrl = '';
+            wasAskPanelExpanded = false;
           }
           setModeState(mode);
         });
@@ -163,7 +165,7 @@
   }
 
   function findAskButton(flexy) {
-    const buttons = flexy.querySelectorAll('#above-the-fold button, #actions button, ytd-watch-metadata button');
+    const buttons = flexy.querySelectorAll('#above-the-fold button, #actions button, ytd-watch-metadata button, #flexible-item-buttons button, #top-level-buttons-computed button');
     for (const btn of buttons) {
       const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
       const text = (btn.textContent || '').trim().toLowerCase();
@@ -172,6 +174,26 @@
       }
     }
     return null;
+  }
+
+  function isAskButtonTarget(target, flexy) {
+    if (!(target instanceof Element) || !flexy) {
+      return false;
+    }
+    const btn = target.closest('button, yt-button-shape, ytd-button-renderer');
+    if (!btn) {
+      return false;
+    }
+    const askBtn = findAskButton(flexy);
+    if (askBtn && (btn === askBtn || btn.contains(askBtn) || askBtn.contains(btn))) {
+      return true;
+    }
+    const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
+    const text = (btn.textContent || '').trim().toLowerCase();
+    return Boolean(
+      btn.closest('#above-the-fold, #actions, ytd-watch-metadata') &&
+      (text === 'ask' || label === 'ask' || label.startsWith('ask '))
+    );
   }
 
   function removeAskNotice() {
@@ -201,6 +223,7 @@
 
   function closeAskPanel(flexy) {
     removeAskNotice();
+    wasAskPanelExpanded = false;
     const askPanel = findAskPanel(flexy);
     if (askPanel && askPanel.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED') {
       const closeBtn = askPanel.querySelector('#dismiss-button button, button[aria-label="Close"]');
@@ -215,7 +238,14 @@
     const isExpanded = askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED';
 
     if (isExpanded) {
+      wasAskPanelExpanded = true;
       removeAskNotice();
+      return;
+    }
+
+    if (wasAskPanelExpanded) {
+      wasAskPanelExpanded = false;
+      setModeState('suggestions');
       return;
     }
 
@@ -307,11 +337,6 @@
 
   function setModeState(nextMode) {
     currentMode = normalizeMode(nextMode);
-    try {
-      chrome.storage.sync.set({ [MODE_KEY]: currentMode });
-    } catch {
-      // Fallback if extension context is invalidated
-    }
     scheduleSync();
   }
 
@@ -327,16 +352,6 @@
         }
         scheduleSync();
       });
-
-      chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === 'sync' && Object.prototype.hasOwnProperty.call(changes, MODE_KEY)) {
-          currentMode = normalizeMode(changes[MODE_KEY].newValue);
-          if (currentMode === 'ask') {
-            askTriggeredForUrl = '';
-          }
-          scheduleSync();
-        }
-      });
     } catch {
       currentMode = 'suggestions';
       scheduleSync();
@@ -346,12 +361,46 @@
   function initObservers() {
     const onNavigate = () => {
       askTriggeredForUrl = '';
+      wasAskPanelExpanded = false;
       descriptionExpandedForUrl = '';
       scheduleSync();
     };
 
     window.addEventListener('yt-navigate-finish', onNavigate, { passive: true });
     window.addEventListener('yt-page-data-updated', scheduleSync, { passive: true });
+
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (!event.isTrusted || !isWatchPage()) {
+          return;
+        }
+        const flexy = getWatchFlexy();
+        if (!flexy) {
+          return;
+        }
+
+        const target = event.target;
+        if (target instanceof Element) {
+          const askPanel = findAskPanel(flexy);
+          if (askPanel && currentMode === 'ask') {
+            const closeBtn = target.closest('#dismiss-button button, button[aria-label="Close"]');
+            if (closeBtn && askPanel.contains(closeBtn)) {
+              wasAskPanelExpanded = false;
+              setModeState('suggestions');
+              return;
+            }
+          }
+
+          if (currentMode !== 'ask' && isAskButtonTarget(target, flexy)) {
+            askTriggeredForUrl = window.location.href;
+            wasAskPanelExpanded = false;
+            setModeState('ask');
+          }
+        }
+      },
+      true
+    );
 
     const observer = new MutationObserver(() => {
       if (!isWatchPage()) {
@@ -374,26 +423,52 @@
         }
       }
 
+      const askPanel = findAskPanel(flexy);
+      const isAskExpanded = askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED';
+
+      if (currentMode !== 'ask' && isAskExpanded) {
+        wasAskPanelExpanded = true;
+        setModeState('ask');
+        return;
+      }
+
+      if (currentMode === 'ask') {
+        if (isAskExpanded) {
+          wasAskPanelExpanded = true;
+          if (document.getElementById(ASK_NOTICE_ID)) {
+            scheduleSync();
+          }
+        } else if (wasAskPanelExpanded) {
+          wasAskPanelExpanded = false;
+          setModeState('suggestions');
+        }
+        return;
+      }
+
       if (currentMode === 'comments' && secondaryInner) {
         const commentsEl = flexy?.querySelector('ytd-comments#comments');
         if (commentsEl && !secondaryInner.contains(commentsEl)) {
           scheduleSync();
         }
-      } else if (currentMode === 'ask' && secondaryInner) {
-        const askPanel = findAskPanel(flexy);
-        if (askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' && document.getElementById(ASK_NOTICE_ID)) {
-          scheduleSync();
-        }
       }
     });
 
+    const observeTarget = () => {
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['visibility'],
+      });
+    };
+
     if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
+      observeTarget();
     } else {
       document.addEventListener(
         'DOMContentLoaded',
         () => {
-          observer.observe(document.body, { childList: true, subtree: true });
+          observeTarget();
           scheduleSync();
         },
         { once: true }

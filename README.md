@@ -5,7 +5,9 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
 ## Features
 
 - **Scoped to `youtube.com` only**: Runs exclusively on `https://www.youtube.com/*` and `https://youtube.com/*`.
-- **Clean 3-mode sidebar switcher**: Switch between **Suggestions**, **Comments**, and **Ask AI** directly from the top of the sidebar or from the extension popup.
+- **Clean 3-mode sidebar switcher**: Switch between **Suggestions**, **Comments**, and **Ask AI** directly from the top of the sidebar.
+- **Default view in popup**: Choose your default tab from the extension popup with an option to reload the active `youtube.com` tab or apply on the next reload.
+- **Synced with YouTube's Ask AI**: Clicking the Ask AI button below the video switches to the **Ask AI** tab, and closing the Ask box with **X** returns to **Suggestions**.
 - **Pinned switcher in Comments & Ask AI modes**: The top switcher stays fixed in view while you scroll through comments or Ask AI, and scrolls naturally with the page when **Suggestions** is active.
 - **Independent scrolling**: Uses `overscroll-behavior: contain` in **Comments** and **Ask AI** modes so scrolling the sidebar does not scroll the video player out of view.
 - **Preserves YouTube functionality**:
@@ -29,3 +31,29 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
 ### Option 2: Download Release ZIP
 1. Download the latest `yt-sidebar-*.zip` from the **Releases** page and extract it.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
+
+## Contributing
+
+Contributions are welcome! To contribute:
+
+1. **Fork & Clone** the repository:
+   ```bash
+   git clone https://github.com/charanbss/yt-sidebar.git
+   cd yt-sidebar
+   ```
+2. **Create a branch** for your change:
+   ```bash
+   git checkout -b fix/your-change-name
+   ```
+3. **Make your edits** in `src/` (`content.js`, `content.css`, `popup.html`, `popup.css`, `popup.js`) or `manifest.json`.
+4. **Test locally in Chrome**:
+   - Open `chrome://extensions`, enable **Developer mode**, and load the folder with **Load unpacked** (or click the **Reload** icon after edits).
+   - Verify on `https://www.youtube.com/watch` across **Suggestions**, **Comments**, and **Ask AI** tabs, both light and dark themes, and Theater/Fullscreen modes.
+5. **Commit & Open a Pull Request**:
+   ```bash
+   git add .
+   git commit -m "Describe your change"
+   git push origin fix/your-change-name
+   ```
+   Open a Pull Request on GitHub describing what changed and how you tested it.
+

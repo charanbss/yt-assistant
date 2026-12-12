@@ -90,6 +90,65 @@ body {
   color: #ffffff;
 }
 
+.banner {
+  background: #1b2430;
+  border: 1px solid #2f4156;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.banner[hidden] {
+  display: none;
+}
+
+.banner-text {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e4eef8;
+}
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.banner-actions[hidden] {
+  display: none;
+}
+
+.btn-primary,
+.btn-secondary {
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: #3ea6ff;
+  color: #0f0f0f;
+}
+
+.btn-primary:hover {
+  background: #65b8ff;
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
 .hint {
   font-size: 12px;
   line-height: 1.4;

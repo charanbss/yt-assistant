@@ -17,16 +17,24 @@
     </header>
 
     <section class="card">
-      <span class="section-label">Sidebar view</span>
-      <div class="segmented" role="tablist" aria-label="Sidebar view mode">
+      <span class="section-label">Default sidebar view</span>
+      <div class="segmented" role="tablist" aria-label="Default sidebar view">
         <button type="button" class="seg-btn" data-mode="suggestions" role="tab">Suggestions</button>
         <button type="button" class="seg-btn" data-mode="comments" role="tab">Comments</button>
         <button type="button" class="seg-btn" data-mode="ask" role="tab">Ask AI</button>
       </div>
     </section>
 
+    <section id="apply-banner" class="banner" hidden>
+      <p id="banner-text" class="banner-text">Default saved. Applies on next youtube.com reload.</p>
+      <div id="banner-actions" class="banner-actions">
+        <button type="button" id="reload-btn" class="btn-primary">Reload YouTube</button>
+        <button type="button" id="dismiss-btn" class="btn-secondary">Next reload</button>
+      </div>
+    </section>
+
     <p class="hint">
-      Switch between Comments, Suggestions, and Ask AI. The switcher stays pinned while scrolling in Comments or Ask AI mode.
+      Sets the default tab when opening youtube.com. Use the sidebar switcher on the page to change views live.
     </p>
   </main>
   <script src="popup.js"></script>
