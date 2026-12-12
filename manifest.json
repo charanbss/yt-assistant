@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Sidebar",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Enhances the YouTube sidebar with a clean switcher for Comments, Suggestions, and Ask AI.",
   "permissions": [
     "storage",
@@ -38,6 +38,17 @@
         "src/content.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*"
+      ],
+      "js": [
+        "src/scroll-guard.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
     }
   ]
 }

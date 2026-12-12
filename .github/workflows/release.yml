@@ -58,8 +58,9 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          node --check src/content.js
-          node --check src/popup.js
+          for f in src/*.js; do
+            node --check "$f"
+          done
 
       - name: Prepare release package and notes
         id: prep

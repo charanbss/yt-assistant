@@ -28,12 +28,12 @@ html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary ytd-li
   margin: 0 !important;
 }
 
-/* Sticky sidebar with fixed top switcher in all 3 modes (2-column desktop) */
+/* Sticky sidebar with fixed top switcher in all 3 modes (2-column desktop), leveled with video top */
 html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary {
   align-self: flex-start;
   position: sticky;
-  top: calc(var(--ytd-masthead-height, 56px) + 16px);
-  max-height: calc(100vh - var(--ytd-masthead-height, 56px) - 32px);
+  top: var(--ytd-masthead-height, 56px);
+  max-height: calc(100vh - var(--ytd-masthead-height, 56px) - 16px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -193,10 +193,10 @@ html[data-yt-cs-mode="comments"] ytd-watch-flexy:not([hidden]) #secondary ytd-co
 /* Clean 3-mode segmented switcher bar */
 .yt-cs-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  margin-bottom: 12px;
+  margin: 0 0 12px 0;
   border-radius: 10px;
   background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, 0.05));
   font-family: "Roboto", "Arial", sans-serif;
@@ -216,7 +216,7 @@ html[dark] .yt-cs-bar {
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
-  padding: 6px 8px;
+  padding: 6px 4px;
   border-radius: 7px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;

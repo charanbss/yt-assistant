@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const EXT_ENABLED_KEY = 'ytExtensionEnabled';
   const MODE_KEY = 'ytSidebarMode';
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
   const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
@@ -9,6 +10,9 @@
   const MODES = ['suggestions', 'comments', 'ask'];
   const THEMES = ['auto', 'dark', 'light'];
 
+  const extEnabledCheckbox = document.getElementById('ext-enabled-checkbox');
+  const extStatusSub = document.getElementById('ext-status-sub');
+  const settingsGroup = document.getElementById('settings-group');
   const modeButtons = Array.from(document.querySelectorAll('.seg-btn'));
   const themeButtons = Array.from(document.querySelectorAll('.theme-btn'));
   const autoExpandCheckbox = document.getElementById('auto-expand-checkbox');
@@ -18,6 +22,7 @@
   const reloadBtn = document.getElementById('reload-btn');
   const dismissBtn = document.getElementById('dismiss-btn');
 
+  let savedExtEnabled = true;
   let savedMode = 'suggestions';
   let savedAutoExpand = true;
   let savedTheme = 'auto';
@@ -43,12 +48,16 @@
     }
   }
 
+  function updateExtEnabledUI(enabled) {
+    extEnabledCheckbox.checked = enabled;
+    extStatusSub.textContent = enabled ? 'Active on youtube.com' : 'Disabled on youtube.com';
+    settingsGroup.classList.toggle('disabled', !enabled);
+  }
+
   function updateModeUI(mode) {
     const activeMode = normalizeMode(mode);
     for (const btn of modeButtons) {
-      const isActive = btn.dataset.mode === activeMode;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-selected', String(isActive));
+      btn.classList.toggle('active', btn.dataset.mode === activeMode);
     }
   }
 
@@ -56,9 +65,7 @@
     const activeTheme = normalizeTheme(theme);
     document.documentElement.dataset.theme = activeTheme;
     for (const btn of themeButtons) {
-      const isActive = btn.dataset.theme === activeTheme;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-selected', String(isActive));
+      btn.classList.toggle('active', btn.dataset.theme === activeTheme);
     }
   }
 
@@ -80,7 +87,11 @@
     }
   });
 
-  chrome.storage.sync.get([MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, THEME_KEY], (result) => {
+  chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, THEME_KEY], (result) => {
+    savedExtEnabled = Object.prototype.hasOwnProperty.call(result, EXT_ENABLED_KEY)
+      ? Boolean(result[EXT_ENABLED_KEY])
+      : true;
+
     if (result[MODE_KEY]) {
       savedMode = normalizeMode(result[MODE_KEY]);
     } else if (Object.prototype.hasOwnProperty.call(result, LEGACY_ENABLED_KEY)) {
@@ -95,9 +106,21 @@
 
     savedTheme = normalizeTheme(result[THEME_KEY]);
 
+    updateExtEnabledUI(savedExtEnabled);
     updateModeUI(savedMode);
     autoExpandCheckbox.checked = savedAutoExpand;
     updateThemeUI(savedTheme);
+  });
+
+  extEnabledCheckbox.addEventListener('change', () => {
+    const nextEnabled = extEnabledCheckbox.checked;
+    updateExtEnabledUI(nextEnabled);
+    if (nextEnabled !== savedExtEnabled) {
+      savedExtEnabled = nextEnabled;
+      chrome.storage.sync.set({ [EXT_ENABLED_KEY]: nextEnabled }, () => {
+        showBanner();
+      });
+    }
   });
 
   for (const btn of modeButtons) {

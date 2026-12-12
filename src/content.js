@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const EXT_ENABLED_KEY = 'ytExtensionEnabled';
   const MODE_KEY = 'ytSidebarMode';
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
   const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
@@ -21,6 +22,7 @@
     maximumFractionDigits: 1,
   });
 
+  let extensionEnabled = true;
   let currentMode = 'suggestions';
   let autoExpandDesc = true;
   let syncScheduled = false;
@@ -142,6 +144,7 @@
     if (mode === 'ask') {
       askTriggeredForUrl = '';
       wasAskPanelExpanded = false;
+      lockWindowScrollBriefly(1500);
     }
     setModeState(mode);
   }
@@ -154,44 +157,18 @@
       bar = document.createElement('div');
       bar.id = BAR_ID;
       bar.className = 'yt-cs-bar';
-      bar.setAttribute('role', 'tablist');
-      bar.setAttribute('aria-label', 'Sidebar view mode');
 
       for (const mode of MODES) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'yt-cs-tab';
         btn.dataset.mode = mode;
-        btn.setAttribute('role', 'tab');
         btn.textContent = MODE_LABELS[mode];
         btn.addEventListener('click', () => {
           activateModeFromUser(mode);
         });
         bar.appendChild(btn);
       }
-
-      bar.addEventListener('keydown', (event) => {
-        const currentIndex = MODES.indexOf(currentMode);
-        let nextIndex = -1;
-        if (event.key === 'ArrowRight') {
-          nextIndex = (currentIndex + 1) % MODES.length;
-        } else if (event.key === 'ArrowLeft') {
-          nextIndex = (currentIndex - 1 + MODES.length) % MODES.length;
-        } else if (event.key === 'Home') {
-          nextIndex = 0;
-        } else if (event.key === 'End') {
-          nextIndex = MODES.length - 1;
-        }
-        if (nextIndex !== -1) {
-          event.preventDefault();
-          const nextMode = MODES[nextIndex];
-          activateModeFromUser(nextMode);
-          const nextTab = bar.querySelector(`.yt-cs-tab[data-mode="${nextMode}"]`);
-          if (nextTab) {
-            nextTab.focus();
-          }
-        }
-      });
     }
 
     const hasChat = hasLiveChatOption(flexy);
@@ -201,11 +178,11 @@
       const mode = tab.dataset.mode;
       const isActive = mode === currentMode;
       tab.classList.toggle('active', isActive);
-      tab.setAttribute('aria-selected', String(isActive));
-      tab.setAttribute('tabindex', isActive ? '0' : '-1');
       if (mode === 'comments') {
         const baseLabel = hasChat ? 'Chat & Comments' : 'Comments';
-        tab.textContent = cachedCommentCount ? `${baseLabel} (${cachedCommentCount})` : baseLabel;
+        const fullLabel = cachedCommentCount ? `${baseLabel} (${cachedCommentCount})` : baseLabel;
+        tab.textContent = fullLabel;
+        tab.title = fullLabel;
       }
     }
 
@@ -404,6 +381,36 @@
     }
   }
 
+  function lockWindowScrollBriefly(durationMs = 1500) {
+    const savedX = window.scrollX;
+    const savedY = window.scrollY;
+    let active = true;
+    document.documentElement.dataset.ytCsPreventScroll = '1';
+
+    const restore = () => {
+      if (active && (window.scrollX !== savedX || window.scrollY !== savedY)) {
+        window.scrollTo({ left: savedX, top: savedY, behavior: 'instant' });
+      }
+    };
+
+    const cleanup = () => {
+      if (!active) {
+        return;
+      }
+      active = false;
+      delete document.documentElement.dataset.ytCsPreventScroll;
+      window.removeEventListener('scroll', restore);
+      window.removeEventListener('wheel', cleanup);
+      window.removeEventListener('touchmove', cleanup);
+    };
+
+    window.addEventListener('scroll', restore, { passive: true });
+    window.addEventListener('wheel', cleanup, { passive: true, once: true });
+    window.addEventListener('touchmove', cleanup, { passive: true, once: true });
+    requestAnimationFrame(restore);
+    setTimeout(cleanup, durationMs);
+  }
+
   function activateAskMode(flexy, secondaryInner) {
     const askPanel = findAskPanel(flexy);
     const isExpanded = askPanel?.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED';
@@ -426,6 +433,7 @@
       if (askBtn) {
         askTriggeredForUrl = currentUrl;
         removeAskNotice();
+        lockWindowScrollBriefly();
         askBtn.click();
         return;
       }
@@ -584,7 +592,15 @@
 
   function initStorage() {
     try {
-      chrome.storage.sync.get([MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY], (result) => {
+      chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY], (result) => {
+        extensionEnabled = Object.prototype.hasOwnProperty.call(result, EXT_ENABLED_KEY)
+          ? Boolean(result[EXT_ENABLED_KEY])
+          : true;
+
+        if (!extensionEnabled) {
+          return;
+        }
+
         if (result[MODE_KEY]) {
           currentMode = normalizeMode(result[MODE_KEY]);
         } else if (Object.prototype.hasOwnProperty.call(result, LEGACY_ENABLED_KEY)) {
@@ -595,11 +611,15 @@
         autoExpandDesc = Object.prototype.hasOwnProperty.call(result, AUTO_EXPAND_KEY)
           ? Boolean(result[AUTO_EXPAND_KEY])
           : true;
+
+        initObservers();
         scheduleSync();
       });
     } catch {
+      extensionEnabled = true;
       currentMode = 'suggestions';
       autoExpandDesc = true;
+      initObservers();
       scheduleSync();
     }
   }
@@ -843,5 +863,4 @@
   }
 
   initStorage();
-  initObservers();
 })();

@@ -17,33 +17,48 @@
     </header>
 
     <section class="card">
-      <span class="section-label">Default sidebar view</span>
-      <div class="segmented" role="tablist" aria-label="Default sidebar view">
-        <button type="button" class="seg-btn" data-mode="suggestions" role="tab">Suggestions</button>
-        <button type="button" class="seg-btn" data-mode="comments" role="tab">Comments</button>
-        <button type="button" class="seg-btn" data-mode="ask" role="tab">Ask AI</button>
-      </div>
-    </section>
-
-    <section class="card">
       <div class="toggle-row">
         <div class="toggle-info">
-          <span class="toggle-label">Auto-expand description</span>
-          <span class="toggle-sub">Expand video details automatically</span>
+          <span class="toggle-label">Enable YT Sidebar</span>
+          <span id="ext-status-sub" class="toggle-sub">Active on youtube.com</span>
         </div>
-        <label class="switch" aria-label="Auto-expand description">
-          <input type="checkbox" id="auto-expand-checkbox" checked />
+        <label class="switch" aria-label="Enable YT Sidebar">
+          <input type="checkbox" id="ext-enabled-checkbox" checked />
           <span class="slider"></span>
         </label>
       </div>
     </section>
 
+    <div id="settings-group" class="settings-group">
+      <section class="card">
+        <span class="section-label">Default sidebar view</span>
+        <div class="segmented" role="group" aria-label="Default sidebar view">
+          <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
+          <button type="button" class="seg-btn" data-mode="comments">Comments</button>
+          <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">Auto-expand description</span>
+            <span class="toggle-sub">Expand video details automatically</span>
+          </div>
+          <label class="switch" aria-label="Auto-expand description">
+            <input type="checkbox" id="auto-expand-checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+    </div>
+
     <section class="card">
       <span class="section-label">Popup theme</span>
-      <div class="segmented" role="tablist" aria-label="Popup theme">
-        <button type="button" class="theme-btn" data-theme="auto" role="tab">Auto</button>
-        <button type="button" class="theme-btn" data-theme="dark" role="tab">Dark</button>
-        <button type="button" class="theme-btn" data-theme="light" role="tab">Light</button>
+      <div class="segmented" role="group" aria-label="Popup theme">
+        <button type="button" class="theme-btn" data-theme="auto">Auto</button>
+        <button type="button" class="theme-btn" data-theme="dark">Dark</button>
+        <button type="button" class="theme-btn" data-theme="light">Light</button>
       </div>
     </section>
 
