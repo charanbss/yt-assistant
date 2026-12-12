@@ -4,13 +4,15 @@ All notable changes to **YT Sidebar** are documented in this file.
 
 ## [1.3.0] - 2026-12-12
 
-### Added
-- **Compact Comment Count**: Displays the compressed comment count (e.g., `543`, `1.7K`, `35K`, `1M`) on the **Comments** / **Chat & Comments** tab when greater than zero.
+### Added & Improved
+- **Live Chat Integration**: Places Live Chat in a collapsible section at the top of **Comments** mode while keeping `iframe#chatframe` mounted across tab switches so chat stays live without reloading. Auto-collapses Live Chat when scrolling down into comments and reopens on scrolling back up (if previously open).
+- **Smart Tab Label & Compact Comment Count**: Shows **Chat & Comments** when live chat is present on the video (otherwise **Comments**), with a compressed comment count (e.g., `543`, `1.7K`, `35K`, `1M`) omitted when zero.
+- **Consistent Native Button Sync**: Clicking **Live chat** / **Show chat** below the video or in the chat frame switches to **Comments**; clicking **Ask** switches to **Ask AI** and closing with **X** returns to **Suggestions**.
+- **Playlist Handling**: Keeps collapsible playlists at the top of **Suggestions** mode and hides them in **Comments** / **Ask AI** modes for full-height scrolling.
 - **Auto-Expand Description Toggle**: Added an **Auto-expand description** toggle (enabled by default) in the extension popup.
 - **Popup Theme Selector**: Added **Auto** (matches OS/browser theme), **Dark**, and **Light** theme options to the extension popup.
-- **Keyboard Shortcuts & ARIA Navigation**: Added `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` shortcuts on watch pages, plus `ArrowLeft` / `ArrowRight` / `Home` / `End` navigation on the sidebar tablist.
-- **Playlist & Live Chat Handling**: Keeps collapsible playlists at the top of **Suggestions** mode; places Live Chat in a collapsible section at the top of **Comments** mode (keeping `iframe#chatframe` mounted without reloading), auto-collapses Live Chat when scrolling down comments and reopens on scroll back up, renames the tab to **Chat & Comments**, and syncs with YouTube's Live Chat buttons.
-- **GitHub Actions CI & Auto-Release**: Added `.github/workflows/release.yml` with `workflow_dispatch` inputs (`tag`, `release_notes`), tag-annotation/`CHANGELOG.md` extraction, and automatic release publishing (`draft: false`).
+- **Keyboard Shortcuts & ARIA Navigation**: Added `Alt+1`, `Alt+2`, `Alt+3`, and `Alt+S` watch-page shortcuts plus `ArrowLeft` / `ArrowRight` / `Home` / `End` navigation on the sidebar tablist.
+- **GitHub Actions CI & Auto-Release**: Added `.github/workflows/release.yml` with manifest/JS validation, `workflow_dispatch` inputs (`tag`, `release_notes`), tag/`CHANGELOG.md` note extraction, and automatic release publishing.
 
 ## [1.2.0] - 2026-12-12
 
