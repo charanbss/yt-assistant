@@ -2,5 +2,5 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
-decisions.md
-memory.md
+DECISIONS.md
+MEMORY.md
