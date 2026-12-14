@@ -9,6 +9,7 @@ All notable changes to **YT Assistant** are documented in this file.
 - **Popup UI Polish**: Redesigned the popup with a cleaner, minimalist layout, circular hero stat rings (`Today`, `Videos`, `Shorts`), custom-styled select inputs, and two-column schedule/reminder controls.
 - **Detailed Export & JSON Import**: Expanded **Export** to include lifetime summaries, daily & hourly breakdowns, settings, and metadata (`schemaVersion: 2`), and added **Import** to merge/restore JSON backups cleanly.
 - **Usage Data Persistence Across Extension Updates**: Added a `localStorage` backup mirror and automatic restore in `src/tracker.js` (plus `chrome.runtime.lastError` and invalidated-context guards) so updating or reloading the extension from a new folder preserves usage history.
+- **15-Minute Session Continuity**: Updated the session inactivity gap from 5 minutes to 15 minutes and added synchronous `pagehide` session flushing so page refreshes do not reset an active session, while any 15+ minute break in activity starts a new session even without refreshing.
 
 ## [2.0.0] - 2026-12-14
 

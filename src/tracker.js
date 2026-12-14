@@ -14,7 +14,7 @@
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
   const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
 
-  const SESSION_GAP_MS = 5 * 60 * 1000;
+  const SESSION_GAP_MS = 15 * 60 * 1000;
   const TICK_INTERVAL_MS = 1000;
   const FLUSH_INTERVAL_MS = 4000;
 
@@ -287,6 +287,28 @@
     } catch {
       // Ignore
     }
+  }
+
+  function flushToLocalBackupSync() {
+    if (!hasPendingDelta() && !currentSession) {
+      return;
+    }
+    const now = Date.now();
+    const hk = getHourKey(now);
+    const hoursCopy = { ...hourlyUsage };
+    if (hasPendingDelta()) {
+      hoursCopy[hk] = { ...createEmptyBucket(), ...(hoursCopy[hk] || {}) };
+      addBucket(hoursCopy[hk], pendingDelta);
+    }
+    const baseSession =
+      currentSession && now - currentSession.lastActiveAt <= SESSION_GAP_MS
+        ? { ...createEmptyBucket(), ...currentSession }
+        : { ...createEmptyBucket(), startedAt: now, lastActiveAt: now };
+    if (hasPendingDelta()) {
+      addBucket(baseSession, pendingDelta);
+      baseSession.lastActiveAt = now;
+    }
+    saveLocalBackup(hoursCopy, trackingSince, baseSession);
   }
 
   function flushUsage() {
@@ -779,7 +801,10 @@
       renderOverlay();
     });
 
-    window.addEventListener('pagehide', flushUsage);
+    window.addEventListener('pagehide', () => {
+      flushToLocalBackupSync();
+      flushUsage();
+    });
     window.addEventListener('yt-navigate-finish', () => {
       recordMediaVisitIfNew();
       renderOverlay();
@@ -867,11 +892,14 @@
             breakState = localRes[BREAK_STATE_KEY] || { elapsedMs: 0, lastTickAt: Date.now() };
             trackingSince = localRes[TRACKING_SINCE_KEY] || getYouTubeDayKey(Date.now(), dayStartHour);
 
+            const now = Date.now();
+            const lastResetAt = Number(localRes[LAST_RESET_AT_KEY] || 0);
             const hasHourly = hourlyUsage && Object.keys(hourlyUsage).length > 0;
             const hasSince = Boolean(localRes[TRACKING_SINCE_KEY]);
-            const hasReset = Boolean(localRes[LAST_RESET_AT_KEY]);
+            const hasReset = Boolean(lastResetAt);
+            const backup = loadLocalBackup();
+
             if (!hasHourly && !hasSince && !hasReset) {
-              const backup = loadLocalBackup();
               if (backup && Object.keys(backup.hourlyUsage).length > 0) {
                 hourlyUsage = backup.hourlyUsage;
                 trackingSince = backup.trackingSince || trackingSince;
@@ -882,8 +910,21 @@
                   ...(currentSession ? { [CURRENT_SESSION_KEY]: currentSession } : {}),
                 });
               }
-            } else if (hasHourly) {
-              saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+            } else {
+              if (
+                backup &&
+                backup.currentSession &&
+                Number(backup.savedAt || 0) > lastResetAt &&
+                now - Number(backup.currentSession.lastActiveAt || 0) <= SESSION_GAP_MS &&
+                (!currentSession ||
+                  Number(backup.currentSession.lastActiveAt || 0) > Number(currentSession.lastActiveAt || 0))
+              ) {
+                currentSession = backup.currentSession;
+                chrome.storage.local.set({ [CURRENT_SESSION_KEY]: currentSession });
+              }
+              if (hasHourly) {
+                saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+              }
             }
 
             if (chrome.storage && chrome.storage.onChanged) {
