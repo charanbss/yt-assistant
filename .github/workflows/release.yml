@@ -77,7 +77,7 @@ jobs:
           VERSION="${TAG#v}"
 
           mkdir -p dist
-          zip -r "dist/yt-sidebar-${VERSION}.zip" manifest.json icons src
+          zip -r "dist/yt-assistant-${VERSION}.zip" manifest.json icons src
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
           NOTES=""
@@ -113,7 +113,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
-          files: dist/yt-sidebar-*.zip
+          files: dist/yt-assistant-*.zip
           body_path: release-notes.md
           draft: false
 
@@ -122,6 +122,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
-          files: dist/yt-sidebar-*.zip
+          files: dist/yt-assistant-*.zip
           generate_release_notes: true
           draft: false

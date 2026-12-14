@@ -1,6 +1,20 @@
 # Changelog
 
-All notable changes to **YT Sidebar** are documented in this file.
+All notable changes to **YT Assistant** are documented in this file.
+
+## [2.0.0] - 2026-12-14
+
+### Added & Changed
+- **Rebranded to YT Assistant**: Expanded from a sidebar enhancer into a healthy YouTube usage & sidebar assistant.
+- **Hero Metrics Pill & Full-Screen Mode (`src/tracker.js`)**:
+  - `40px` masthead pill matching YouTube's search bar / Create button height, displaying **Session Count**, **Session Time**, and **Overall Time Today** with dedicated icons.
+  - Also appears in **Full-Screen Mode** with a hover-to-reveal **✕** button to hide until exiting and re-entering full screen.
+- **Hourly Storage, 24-Hour Activity Chart & Popover**:
+  - Stores metrics at an hourly granularity (`ytHourlyUsage`) so changing the daily reset hour (`Day starts`, default `9:00 AM`) never loses data.
+  - Wider `370px` stats popover with **Current Session**, **Today**, a **24-hour stacked Daily Activity bar chart** (Shorts vs. Videos/Browse), **Yesterday**, **7d Avg**, and **Tracking since** date.
+- **Break Reminders**: Configurable reminder timer (default `1 hour`) that pauses playing videos, displays a break dialog, and resumes paused videos when you click **OK**.
+- **Two-Step Data Reset & Export**: Added **Reset** in the popup with double confirmation (including typing `RESET`) and **Export** for local JSON backups. All usage data stays strictly in `chrome.storage.local` and survives clearing `youtube.com` cookies.
+- **Hover Watch Later Button**: Added a hover-only Watch Later icon (`src/watch-later.js`) on video thumbnails across Home, Search, and sidebar suggestions.
 
 ## [1.3.2] - 2026-12-12
 

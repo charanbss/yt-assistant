@@ -3,26 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YT Sidebar</title>
+  <title>YT Assistant</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
   <main class="popup">
     <header class="header">
       <div class="brand">
-        <img src="../icons/icon48.png" alt="YT Sidebar" class="logo" />
+        <img src="../icons/icon48.png" alt="YT Assistant" class="logo" />
         <div class="title-group">
-          <h1 class="title">YT Sidebar</h1>
+          <h1 class="title">YT Assistant</h1>
           <p id="ext-status-sub" class="subtitle">Active on youtube.com</p>
         </div>
       </div>
-      <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Sidebar">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Assistant">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v8" />
           <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
         </svg>
       </button>
     </header>
+
+    <section class="summary-grid" aria-label="Today's usage summary">
+      <div class="summary-tile">
+        <span class="summary-label">Today</span>
+        <strong id="pop-today-total" class="summary-value">0s</strong>
+      </div>
+      <div class="summary-tile">
+        <span class="summary-label">Videos</span>
+        <strong id="pop-today-videos" class="summary-value">0s (0)</strong>
+      </div>
+      <div class="summary-tile">
+        <span class="summary-label">Shorts</span>
+        <strong id="pop-today-shorts" class="summary-value">0s (0)</strong>
+      </div>
+    </section>
 
     <section id="settings-group" class="card settings-group">
       <div class="field">
@@ -37,14 +52,44 @@
       <div class="divider"></div>
 
       <div class="toggle-row">
-        <div class="toggle-info">
-          <span class="toggle-label">Auto-expand description</span>
-          <span class="toggle-sub">Show full video details on load</span>
-        </div>
+        <span class="toggle-label">Auto-expand description</span>
         <label class="switch" aria-label="Auto-expand description">
           <input type="checkbox" id="auto-expand-checkbox" checked />
           <span class="slider"></span>
         </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <span class="field-label">Usage overlay</span>
+        <div class="segmented" role="group" aria-label="Usage overlay">
+          <button type="button" class="overlay-btn" data-overlay="masthead">Masthead</button>
+          <button type="button" class="overlay-btn" data-overlay="floating">Floating</button>
+          <button type="button" class="overlay-btn" data-overlay="off">Off</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">Day starts</span>
+        <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">Break reminder</span>
+        <select id="break-select" class="select-input" aria-label="Break reminder">
+          <option value="0">Off</option>
+          <option value="15">15 min</option>
+          <option value="30">30 min</option>
+          <option value="45">45 min</option>
+          <option value="60">1 hour</option>
+          <option value="90">1.5 hours</option>
+          <option value="120">2 hours</option>
+        </select>
       </div>
     </section>
 
@@ -52,21 +97,33 @@
       <p id="banner-text" class="banner-text">Settings saved. Reload to apply.</p>
       <div id="banner-actions" class="banner-actions">
         <button type="button" id="reload-btn" class="btn-primary">Reload YouTube</button>
-        <button type="button" id="dismiss-btn" class="btn-secondary">Next reload</button>
+        <button type="button" id="dismiss-btn" class="btn-secondary">Later</button>
+      </div>
+    </section>
+
+    <section id="reset-confirm-box" class="reset-box" hidden>
+      <p id="reset-prompt-text" class="reset-text"></p>
+      <input type="text" id="reset-confirm-input" class="reset-input" placeholder="Type RESET" hidden />
+      <div class="banner-actions">
+        <button type="button" id="reset-next-btn" class="btn-danger">Continue</button>
+        <button type="button" id="reset-cancel-btn" class="btn-secondary">Cancel</button>
       </div>
     </section>
 
     <footer class="footer">
       <div class="theme-row">
-        <span class="theme-label">Theme</span>
         <div class="theme-pills" role="group" aria-label="Popup theme">
           <button type="button" class="theme-btn" data-theme="auto">Auto</button>
           <button type="button" class="theme-btn" data-theme="dark">Dark</button>
           <button type="button" class="theme-btn" data-theme="light">Light</button>
         </div>
+        <div class="footer-actions">
+          <button type="button" id="export-btn" class="action-btn">Export</button>
+          <button type="button" id="reset-btn" class="action-btn danger-outline">Reset</button>
+        </div>
       </div>
       <p class="hint">
-        Shortcuts: <code>Alt+1</code> <code>Alt+2</code> <code>Alt+3</code> · Cycle: <code>Alt+S</code>
+        Local-only · <code>Alt+1/2/3</code> · <code>Alt+S</code>
       </p>
     </footer>
   </main>
