@@ -24,74 +24,78 @@
       </button>
     </header>
 
-    <section class="summary-grid" aria-label="Today's usage summary">
-      <div class="summary-tile">
-        <span class="summary-label">Today</span>
-        <strong id="pop-today-total" class="summary-value">0s</strong>
+    <section class="hero-grid" aria-label="Today's usage summary">
+      <div class="hero-circle hero-total">
+        <span class="hero-label">Today</span>
+        <strong id="pop-today-total" class="hero-value">0s</strong>
+        <span class="hero-sub">Total</span>
       </div>
-      <div class="summary-tile">
-        <span class="summary-label">Videos</span>
-        <strong id="pop-today-videos" class="summary-value">0s (0)</strong>
+      <div class="hero-circle hero-videos">
+        <span class="hero-label">Videos</span>
+        <strong id="pop-today-videos" class="hero-value">0s</strong>
+        <span id="pop-today-videos-count" class="hero-sub">0 watched</span>
       </div>
-      <div class="summary-tile">
-        <span class="summary-label">Shorts</span>
-        <strong id="pop-today-shorts" class="summary-value">0s (0)</strong>
-      </div>
-    </section>
-
-    <section id="settings-group" class="card settings-group">
-      <div class="field">
-        <span class="field-label">Default sidebar view</span>
-        <div class="segmented" role="group" aria-label="Default sidebar view">
-          <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
-          <button type="button" class="seg-btn" data-mode="comments">Comments</button>
-          <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
-        </div>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="toggle-row">
-        <span class="toggle-label">Auto-expand description</span>
-        <label class="switch" aria-label="Auto-expand description">
-          <input type="checkbox" id="auto-expand-checkbox" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="field">
-        <span class="field-label">Usage overlay</span>
-        <div class="segmented" role="group" aria-label="Usage overlay">
-          <button type="button" class="overlay-btn" data-overlay="masthead">Masthead</button>
-          <button type="button" class="overlay-btn" data-overlay="floating">Floating</button>
-          <button type="button" class="overlay-btn" data-overlay="off">Off</button>
-        </div>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="toggle-row">
-        <span class="toggle-label">Day starts</span>
-        <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="toggle-row">
-        <span class="toggle-label">Break reminder</span>
-        <select id="break-select" class="select-input" aria-label="Break reminder">
-          <option value="0">Off</option>
-          <option value="15">15 min</option>
-          <option value="30">30 min</option>
-          <option value="45">45 min</option>
-          <option value="60">1 hour</option>
-          <option value="90">1.5 hours</option>
-          <option value="120">2 hours</option>
-        </select>
+      <div class="hero-circle hero-shorts">
+        <span class="hero-label">Shorts</span>
+        <strong id="pop-today-shorts" class="hero-value">0s</strong>
+        <span id="pop-today-shorts-count" class="hero-sub">0 watched</span>
       </div>
     </section>
+
+    <div id="settings-group" class="settings-group">
+      <section class="card">
+        <div class="field">
+          <span class="field-label">Default sidebar view</span>
+          <div class="segmented" role="group" aria-label="Default sidebar view">
+            <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
+            <button type="button" class="seg-btn" data-mode="comments">Comments</button>
+            <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="toggle-row">
+          <span class="toggle-label">Auto-expand description</span>
+          <label class="switch" aria-label="Auto-expand description">
+            <input type="checkbox" id="auto-expand-checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <span class="field-label">Usage overlay</span>
+          <div class="segmented" role="group" aria-label="Usage overlay">
+            <button type="button" class="overlay-btn" data-overlay="masthead">Masthead</button>
+            <button type="button" class="overlay-btn" data-overlay="floating">Floating</button>
+            <button type="button" class="overlay-btn" data-overlay="off">Off</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="dual-select-grid">
+          <div class="field">
+            <label for="day-start-select" class="field-label">Day starts</label>
+            <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+          </div>
+          <div class="field">
+            <label for="break-select" class="field-label">Break reminder</label>
+            <select id="break-select" class="select-input" aria-label="Break reminder">
+              <option value="0">Off</option>
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60">1 hour</option>
+              <option value="90">1.5 hours</option>
+              <option value="120">2 hours</option>
+            </select>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <section id="apply-banner" class="banner" hidden>
       <p id="banner-text" class="banner-text">Settings saved. Reload to apply.</p>

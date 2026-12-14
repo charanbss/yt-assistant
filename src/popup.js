@@ -32,7 +32,9 @@
   const breakSelect = document.getElementById('break-select');
   const popTodayTotal = document.getElementById('pop-today-total');
   const popTodayVideos = document.getElementById('pop-today-videos');
+  const popTodayVideosCount = document.getElementById('pop-today-videos-count');
   const popTodayShorts = document.getElementById('pop-today-shorts');
+  const popTodayShortsCount = document.getElementById('pop-today-shorts-count');
   const exportBtn = document.getElementById('export-btn');
   const resetBtn = document.getElementById('reset-btn');
 
@@ -187,8 +189,10 @@
       }
     }
     popTodayTotal.textContent = formatShortDuration(totalMs);
-    popTodayVideos.textContent = `${formatShortDuration(videoMs)} (${videosCount})`;
-    popTodayShorts.textContent = `${formatShortDuration(shortsMs)} (${shortsCount})`;
+    popTodayVideos.textContent = formatShortDuration(videoMs);
+    popTodayVideosCount.textContent = `${videosCount} watched`;
+    popTodayShorts.textContent = formatShortDuration(shortsMs);
+    popTodayShortsCount.textContent = `${shortsCount} watched`;
   }
 
   function showBanner() {

@@ -2,6 +2,12 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.0.1] - 2026-12-15
+
+### Improved & Fixed
+- **Full-Screen Overlay Readability**: Styled the full-screen usage pill with a glassy dark-gray/light-black translucent background (`rgba(32, 32, 36, 0.72)` with `backdrop-filter: blur(12px)`), white text (`#ffffff`), and higher selector specificity so YouTube dark-mode styles no longer wash it out on light-colored videos.
+- **Popup UI Polish**: Redesigned Today's usage summary with circular hero stat rings (`Today`, `Videos`, `Shorts`) and reorganized settings into cleaner grouped cards with a two-column schedule/reminder layout.
+
 ## [2.0.0] - 2026-12-14
 
 ### Added & Changed
