@@ -85,7 +85,7 @@ jobs:
             NOTES="${INPUT_NOTES}"
           else
             TAG_MSG="$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || true)"
-            if [ -n "${TAG_MSG}" ]; then
+            if [ -n "${TAG_MSG}" ] && [ "${TAG_MSG}" != "Release ${TAG}" ]; then
               NOTES="${TAG_MSG}"
             elif [ -f CHANGELOG.md ]; then
               NOTES="$(python3 - "$VERSION" <<'EOF'
@@ -101,11 +101,26 @@ jobs:
             fi
           fi
 
+          INSTALL_BLOCK=$(cat <<EOF
+
+          ---
+          ### Installation
+          1. Download \`yt-assistant-${VERSION}.zip\` from **Assets** below and extract it.
+          2. Open \`chrome://extensions\` in Google Chrome and enable **Developer mode**.
+          3. Click **Load unpacked** and select the extracted folder (or replace your existing folder and click **Reload**).
+          EOF
+          )
+
           if [ -n "${NOTES}" ]; then
-            printf '%s\n' "${NOTES}" > release-notes.md
+            if ! printf '%s' "${NOTES}" | grep -qi "### Installation\|Load unpacked"; then
+              printf '%s\n%s\n' "${NOTES}" "${INSTALL_BLOCK}" > release-notes.md
+            else
+              printf '%s\n' "${NOTES}" > release-notes.md
+            fi
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "${INSTALL_BLOCK}" > release-notes.md
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release with notes

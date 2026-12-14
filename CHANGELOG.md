@@ -4,14 +4,16 @@ All notable changes to **YT Assistant** are documented in this file.
 
 ## [2.1.0] - 2026-12-15
 
-### Improved & Fixed
-- **Full-Screen Overlay Readability**: Styled the full-screen usage pill with a glassy dark-gray/light-black translucent background (`rgba(32, 32, 36, 0.72)` with `backdrop-filter: blur(12px)`), white text (`#ffffff`), and higher selector specificity so YouTube dark-mode styles no longer wash it out on light-colored videos.
-- **Popup UI Polish**: Redesigned the popup with a cleaner, minimalist layout, circular hero stat rings (`Today`, `Videos`, `Shorts`), custom-styled select inputs, and two-column schedule/reminder controls.
-- **Detailed Export & JSON Import**: Expanded **Export** to include lifetime summaries, daily & hourly breakdowns, settings, and metadata (`schemaVersion: 2`), and added **Import** to merge/restore JSON backups cleanly.
-- **Usage Data Persistence Across Extension Updates**: Added a `localStorage` backup mirror and automatic restore in `src/tracker.js` (plus `chrome.runtime.lastError` and invalidated-context guards) so updating or reloading the extension from a new folder preserves usage history.
-- **15-Minute Session Continuity**: Updated the session inactivity gap from 5 minutes to 15 minutes and added synchronous `pagehide` session flushing so page refreshes do not reset an active session, while any 15+ minute break in activity starts a new session even without refreshing.
-- **Hero Pill Metrics**: Updated the overlay pill to display **Today's Total Videos + Shorts** (or **Today's Shorts Count** when watching Shorts), **Today's Total Time**, and **Session Time**.
-- **Movable Floating Overlay & Quick Hide**: Made the non-fullscreen **Floating** overlay pill draggable anywhere on screen (persisted via `ytFloatingPos`) and added hover-to-hide (`✕`) on both Masthead and Floating modes while keeping usage tracking active.
+### Highlights & Improvements
+- **Updated Hero Pill Metrics**: Displays **Today's Total Videos + Shorts** (automatically switching to **Today's Shorts Count** when watching Shorts), **Today's Total Time**, and **Session Time**.
+- **Full-Screen Glassy Overlay**: Fixed dark-mode CSS specificity so the full-screen usage pill renders with a crisp glassy dark-gray translucent background (`backdrop-filter: blur(12px)`) and high-contrast white text—staying clearly readable even over bright or white video frames.
+- **Movable Floating Mode & Quick Hide**: Drag the non-fullscreen **Floating** overlay pill anywhere on screen (position is saved across reloads/tabs, and the stats popover opens above or below automatically). Hovering the pill in **Masthead** or **Floating** mode reveals `✕` to turn the overlay off while keeping tracking active.
+- **Live Overlay & Schedule Updates**: Changing **Usage overlay** (`Masthead` / `Floating` / `Off`), **Day starts**, or **Break reminder** in the popup applies immediately on open YouTube tabs with no page reload required.
+- **Minimalist Modern Popup UI**: Redesigned the popup with circular hero stat rings (`Today`, `Videos`, `Shorts`), custom-styled select dropdowns, and a cleaner two-card settings layout.
+- **Detailed Export & JSON Import**: Expanded **Export** to a `schemaVersion: 2` JSON backup with lifetime summaries, daily & hourly breakdowns, and settings; added **Import** to merge and restore backups.
+- **15-Minute Session Continuity & Reload Resilience**:
+  - Increased the session inactivity gap to **15 minutes** and added synchronous `pagehide` flushing so page refreshes never reset an active session, while any 15+ minute break starts a new session even without refreshing.
+  - Added a `localStorage` backup mirror + automatic catch-up sync so reloading the extension in `chrome://extensions` (or updating from a new unpacked folder) keeps the timer running and preserves usage history.
 
 ## [2.0.0] - 2026-12-14
 

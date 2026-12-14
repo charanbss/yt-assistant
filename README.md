@@ -13,7 +13,7 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
 - **Hover Watch Later**: Hover any video thumbnail (Home, Search, feeds, or sidebar suggestions) to reveal a compact Watch Later icon in the top-left corner.
 
 ### Healthy Usage & Shorts Overlay
-- **Hero Pill (`40px` height)**: Matches YouTube's search bar / Create button height and displays **Session Count**, **Session Time**, and **Overall Time Today** with clean icons. Appears in **Full-Screen Mode** too, with a hover-to-hide **✕** button that stays hidden until you exit and re-enter full screen.
+- **Hero Pill (`40px` height)**: Matches YouTube's search bar / Create button height and displays **Today's Videos + Shorts Count** (or **Today's Shorts Count** while watching Shorts), **Today's Total Time**, and **Session Time**. Supports **Masthead**, **Floating** (draggable anywhere on screen), **Off** (keeps tracking), and **Full-Screen** glassy mode with hover-to-hide **✕**.
 - **24-Hour Activity Chart & Popover**: Click the pill to view **Current Session**, **Today** (since your configurable day-start hour, default `9:00 AM`), a **24-hour Daily Activity bar chart**, **Yesterday**, **7d Avg**, and **Tracking since**.
 - **Break Reminders**: Configurable break timer (default `1 hour`) that pauses playing videos, shows a break prompt, and automatically resumes your videos when you click **OK**.
 - **100% Local-Only, Hourly & Cookie-Safe**: Stored at an hourly granularity (`ytHourlyUsage`) in `chrome.storage.local`—changing the daily reset hour never loses data, clearing `youtube.com` cookies/site data never erases history, and you can **Export** JSON backups or **Reset** (with two-step `RESET` confirmation) anytime. See [PRIVACY.md](PRIVACY.md).
