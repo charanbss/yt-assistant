@@ -301,9 +301,7 @@
 
       if (nextOverlay !== savedOverlayMode) {
         savedOverlayMode = nextOverlay;
-        chrome.storage.local.set({ [OVERLAY_MODE_KEY]: nextOverlay }, () => {
-          showBanner();
-        });
+        chrome.storage.local.set({ [OVERLAY_MODE_KEY]: nextOverlay });
       }
     });
   }
@@ -316,7 +314,6 @@
         chrome.storage.local.get([HOURLY_USAGE_KEY], (res) => {
           updateTodaySummary(res[HOURLY_USAGE_KEY], savedDayStartHour);
         });
-        showBanner();
       });
     }
   });
@@ -325,9 +322,7 @@
     const nextMin = Number(breakSelect.value);
     if (nextMin !== savedBreakMinutes) {
       savedBreakMinutes = nextMin;
-      chrome.storage.local.set({ [BREAK_MINUTES_KEY]: nextMin }, () => {
-        showBanner();
-      });
+      chrome.storage.local.set({ [BREAK_MINUTES_KEY]: nextMin });
     }
   });
 
