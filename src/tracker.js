@@ -16,6 +16,7 @@
   const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
 
   const SESSION_GAP_MS = 15 * 60 * 1000;
+  const IDLE_STOP_MS = 30 * 1000;
   const TICK_INTERVAL_MS = 1000;
   const FLUSH_INTERVAL_MS = 4000;
 
@@ -38,6 +39,7 @@
   let breakState = { elapsedMs: 0, lastTickAt: Date.now() };
   let pendingDelta = createEmptyBucket();
   let lastFlushAt = Date.now();
+  let lastInteractionAt = Date.now();
   let lastCountedUrl = '';
   let tickTimer = null;
   let pausedVideosByReminder = [];
@@ -895,6 +897,20 @@
     pop.querySelector('#yt-a-since').textContent = `Tracking since ${formatSinceDate(trackingSince)}`;
   }
 
+  function isAnyVideoPlaying() {
+    const videos = document.querySelectorAll('video');
+    for (const v of videos) {
+      if (!v.paused && !v.ended) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function markUserActive() {
+    lastInteractionAt = Date.now();
+  }
+
   function startTracking() {
     recordMediaVisitIfNew();
     renderOverlay();
@@ -903,11 +919,24 @@
       return;
     }
 
+    for (const evt of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove', 'scroll']) {
+      document.addEventListener(evt, markUserActive, { passive: true });
+    }
+    window.addEventListener('focus', () => {
+      markUserActive();
+      renderOverlay();
+    });
+
     tickTimer = setInterval(() => {
-      if (!extensionEnabled) {
+      if (!extensionEnabled || isBreakModalOpen) {
         return;
       }
-      if (document.visibilityState === 'visible') {
+      const now = Date.now();
+      const isVisible = document.visibilityState === 'visible';
+      const isPlaying = isAnyVideoPlaying();
+      const isRecentlyActive = now - lastInteractionAt < IDLE_STOP_MS;
+
+      if (isVisible && (isPlaying || isRecentlyActive)) {
         recordMediaVisitIfNew();
         const surface = getSurfaceType();
         pendingDelta.totalMs += TICK_INTERVAL_MS;
@@ -920,6 +949,8 @@
         }
         checkBreakReminder();
         renderOverlay();
+      } else if (hasPendingDelta()) {
+        flushUsage();
       }
       if (Date.now() - lastFlushAt >= FLUSH_INTERVAL_MS) {
         flushUsage();
@@ -930,6 +961,7 @@
       if (document.visibilityState === 'hidden') {
         flushUsage();
       } else {
+        markUserActive();
         renderOverlay();
       }
     });
@@ -946,6 +978,7 @@
       flushUsage();
     });
     window.addEventListener('yt-navigate-finish', () => {
+      markUserActive();
       recordMediaVisitIfNew();
       renderOverlay();
     });
