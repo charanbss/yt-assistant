@@ -11,6 +11,7 @@ All notable changes to **YT Assistant** are documented in this file.
 - **Usage Data Persistence Across Extension Updates**: Added a `localStorage` backup mirror and automatic restore in `src/tracker.js` (plus `chrome.runtime.lastError` and invalidated-context guards) so updating or reloading the extension from a new folder preserves usage history.
 - **15-Minute Session Continuity**: Updated the session inactivity gap from 5 minutes to 15 minutes and added synchronous `pagehide` session flushing so page refreshes do not reset an active session, while any 15+ minute break in activity starts a new session even without refreshing.
 - **Hero Pill Metrics**: Updated the overlay pill to display **Today's Total Videos + Shorts** (or **Today's Shorts Count** when watching Shorts), **Today's Total Time**, and **Session Time**.
+- **Movable Floating Overlay & Quick Hide**: Made the non-fullscreen **Floating** overlay pill draggable anywhere on screen (persisted via `ytFloatingPos`) and added hover-to-hide (`✕`) on both Masthead and Floating modes while keeping usage tracking active.
 
 ## [2.0.0] - 2026-12-14
 

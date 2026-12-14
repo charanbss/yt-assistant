@@ -350,7 +350,7 @@ html[dark] .yt-assist-pill.yt-assist-fullscreen-pill:hover {
   background: rgba(255, 255, 255, 0.28);
 }
 
-.yt-assist-pill.yt-assist-fullscreen-pill:hover .yt-assist-fs-hide {
+.yt-assist-pill:hover .yt-assist-fs-hide {
   display: inline-flex;
 }
 
@@ -367,6 +367,13 @@ html[dark] .yt-assist-pill.yt-assist-fullscreen-pill:hover {
   z-index: 9999;
   backdrop-filter: blur(8px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.yt-assist-pill.yt-assist-floating.yt-assist-dragging {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .yt-assist-popover {

@@ -8,6 +8,7 @@
   const TRACKING_SINCE_KEY = 'ytTrackingSince';
   const DAY_START_HOUR_KEY = 'ytDayStartHour';
   const OVERLAY_MODE_KEY = 'ytOverlayMode';
+  const FLOATING_POS_KEY = 'ytFloatingPos';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
@@ -25,6 +26,8 @@
   let extensionEnabled = true;
   let dayStartHour = 9;
   let overlayMode = 'masthead'; // 'masthead' | 'floating' | 'off'
+  let floatingPos = null;
+  let suppressNextPillClick = false;
   let breakReminderMinutes = 60;
   let isPopoverOpen = false;
   let hiddenInFullscreen = false;
@@ -627,9 +630,15 @@
     }
 
     if (overlayMode === 'floating' && !document.fullscreenElement) {
-      pop.style.left = `${Math.max(12, rect.left)}px`;
-      pop.style.top = 'auto';
-      pop.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+      const openBelow = rect.top + rect.height / 2 < window.innerHeight / 2;
+      pop.style.left = `${Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - popWidth - 12))}px`;
+      if (openBelow) {
+        pop.style.bottom = 'auto';
+        pop.style.top = `${rect.bottom + 8}px`;
+      } else {
+        pop.style.top = 'auto';
+        pop.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+      }
     } else {
       pop.style.left = `${left}px`;
       pop.style.bottom = 'auto';
@@ -668,6 +677,95 @@
     `;
   }
 
+  function applyFloatingPosition(pill) {
+    if (
+      floatingPos &&
+      typeof floatingPos.left === 'number' &&
+      typeof floatingPos.top === 'number'
+    ) {
+      const width = pill.offsetWidth || 180;
+      const height = pill.offsetHeight || 40;
+      const left = Math.min(Math.max(8, floatingPos.left), Math.max(8, window.innerWidth - width - 8));
+      const top = Math.min(Math.max(8, floatingPos.top), Math.max(8, window.innerHeight - height - 8));
+      pill.style.left = `${left}px`;
+      pill.style.top = `${top}px`;
+      pill.style.bottom = 'auto';
+      pill.style.right = 'auto';
+    } else {
+      clearFloatingPosition(pill);
+    }
+  }
+
+  function clearFloatingPosition(pill) {
+    pill.style.left = '';
+    pill.style.top = '';
+    pill.style.bottom = '';
+    pill.style.right = '';
+  }
+
+  function attachPillDrag(pill) {
+    pill.addEventListener('pointerdown', (e) => {
+      if (
+        e.button !== 0 ||
+        document.fullscreenElement ||
+        !pill.classList.contains('yt-assist-floating') ||
+        e.target.closest('#yt-a-fs-hide')
+      ) {
+        return;
+      }
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = pill.getBoundingClientRect();
+      const origLeft = rect.left;
+      const origTop = rect.top;
+      let dragging = false;
+
+      const onMove = (moveEvent) => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (!dragging && Math.hypot(dx, dy) > 4) {
+          dragging = true;
+          pill.classList.add('yt-assist-dragging');
+        }
+        if (!dragging) {
+          return;
+        }
+        const left = Math.min(Math.max(8, origLeft + dx), Math.max(8, window.innerWidth - rect.width - 8));
+        const top = Math.min(Math.max(8, origTop + dy), Math.max(8, window.innerHeight - rect.height - 8));
+        pill.style.left = `${left}px`;
+        pill.style.top = `${top}px`;
+        pill.style.bottom = 'auto';
+        pill.style.right = 'auto';
+        floatingPos = { left, top };
+
+        if (isPopoverOpen) {
+          const pop = document.getElementById(POPOVER_ID);
+          if (pop && !pop.hidden) {
+            positionPopover(pill, pop);
+          }
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (dragging) {
+          pill.classList.remove('yt-assist-dragging');
+          suppressNextPillClick = true;
+          if (chrome.runtime && chrome.runtime.id) {
+            chrome.storage.local.set({ [FLOATING_POS_KEY]: floatingPos });
+          }
+        }
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  }
+
   function renderOverlay() {
     const fsEl = document.fullscreenElement;
     if (!extensionEnabled || overlayMode === 'off' || (fsEl && hiddenInFullscreen)) {
@@ -683,13 +781,26 @@
       pill.className = 'yt-assist-pill';
       pill.title = 'Click for YT Assistant session & daily stats';
       pill.innerHTML = buildPillMarkup();
+      attachPillDrag(pill);
 
       pill.addEventListener('click', (e) => {
-        const hideBtn = e.target.closest('#yt-a-fs-hide');
-        if (hideBtn && document.fullscreenElement) {
+        if (suppressNextPillClick) {
+          suppressNextPillClick = false;
           e.stopPropagation();
-          hiddenInFullscreen = true;
+          return;
+        }
+        const hideBtn = e.target.closest('#yt-a-fs-hide');
+        if (hideBtn) {
+          e.stopPropagation();
           isPopoverOpen = false;
+          if (document.fullscreenElement) {
+            hiddenInFullscreen = true;
+          } else {
+            overlayMode = 'off';
+            if (chrome.runtime && chrome.runtime.id) {
+              chrome.storage.local.set({ [OVERLAY_MODE_KEY]: 'off' });
+            }
+          }
           renderOverlay();
           return;
         }
@@ -700,12 +811,14 @@
     }
 
     if (fsEl) {
+      clearFloatingPosition(pill);
       pill.classList.add('yt-assist-fullscreen-pill');
       pill.classList.remove('yt-assist-floating');
       if (pill.parentElement !== fsEl) {
         fsEl.appendChild(pill);
       }
     } else if (overlayMode === 'masthead') {
+      clearFloatingPosition(pill);
       pill.classList.remove('yt-assist-fullscreen-pill', 'yt-assist-floating');
       const mastheadEnd = document.querySelector('ytd-masthead #end');
       if (mastheadEnd) {
@@ -717,6 +830,7 @@
         if (pill.parentElement !== document.body) {
           document.body.appendChild(pill);
         }
+        applyFloatingPosition(pill);
       }
     } else {
       pill.classList.remove('yt-assist-fullscreen-pill');
@@ -724,6 +838,13 @@
       if (document.body && pill.parentElement !== document.body) {
         document.body.appendChild(pill);
       }
+      applyFloatingPosition(pill);
+    }
+
+    const hideBtnEl = pill.querySelector('#yt-a-fs-hide');
+    if (hideBtnEl) {
+      hideBtnEl.title = fsEl ? 'Hide until exiting full screen' : 'Hide overlay (keeps tracking)';
+      hideBtnEl.setAttribute('aria-label', hideBtnEl.title);
     }
 
     const series = getDisplayTodaySeries();
@@ -889,6 +1010,7 @@
             TRACKING_SINCE_KEY,
             DAY_START_HOUR_KEY,
             OVERLAY_MODE_KEY,
+            FLOATING_POS_KEY,
             BREAK_MINUTES_KEY,
             BREAK_STATE_KEY,
             LAST_TICK_AT_KEY,
@@ -903,6 +1025,9 @@
             }
             if (localRes[OVERLAY_MODE_KEY]) {
               overlayMode = localRes[OVERLAY_MODE_KEY];
+            }
+            if (localRes[FLOATING_POS_KEY]) {
+              floatingPos = localRes[FLOATING_POS_KEY];
             }
             if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
               breakReminderMinutes = Number(localRes[BREAK_MINUTES_KEY]);
@@ -1009,6 +1134,10 @@
                 }
                 if (changes[OVERLAY_MODE_KEY]) {
                   overlayMode = changes[OVERLAY_MODE_KEY].newValue || 'masthead';
+                  renderOverlay();
+                }
+                if (changes[FLOATING_POS_KEY]) {
+                  floatingPos = changes[FLOATING_POS_KEY].newValue || null;
                   renderOverlay();
                 }
                 if (changes[BREAK_MINUTES_KEY]) {
