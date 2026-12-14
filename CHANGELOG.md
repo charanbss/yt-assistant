@@ -2,7 +2,7 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
-## [2.0.1] - 2026-12-15
+## [2.1.0] - 2026-12-15
 
 ### Improved & Fixed
 - **Full-Screen Overlay Readability**: Styled the full-screen usage pill with a glassy dark-gray/light-black translucent background (`rgba(32, 32, 36, 0.72)` with `backdrop-filter: blur(12px)`), white text (`#ffffff`), and higher selector specificity so YouTube dark-mode styles no longer wash it out on light-colored videos.
@@ -10,6 +10,7 @@ All notable changes to **YT Assistant** are documented in this file.
 - **Detailed Export & JSON Import**: Expanded **Export** to include lifetime summaries, daily & hourly breakdowns, settings, and metadata (`schemaVersion: 2`), and added **Import** to merge/restore JSON backups cleanly.
 - **Usage Data Persistence Across Extension Updates**: Added a `localStorage` backup mirror and automatic restore in `src/tracker.js` (plus `chrome.runtime.lastError` and invalidated-context guards) so updating or reloading the extension from a new folder preserves usage history.
 - **15-Minute Session Continuity**: Updated the session inactivity gap from 5 minutes to 15 minutes and added synchronous `pagehide` session flushing so page refreshes do not reset an active session, while any 15+ minute break in activity starts a new session even without refreshing.
+- **Hero Pill Metrics**: Updated the overlay pill to display **Today's Total Videos + Shorts** (or **Today's Shorts Count** when watching Shorts), **Today's Total Time**, and **Session Time**.
 
 ## [2.0.0] - 2026-12-14
 

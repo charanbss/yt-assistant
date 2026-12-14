@@ -639,13 +639,21 @@
 
   function buildPillMarkup() {
     return `
-      <span class="yt-assist-metric" title="Current session items">
+      <span class="yt-assist-metric" id="yt-a-hero-count-wrap" title="Videos & Shorts watched today">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="5" width="14" height="14" rx="2"></rect>
           <path d="M21 8v11a2 2 0 0 1-2 2H8"></path>
           <polygon points="9 9 14 12 9 15 9 9" fill="currentColor" stroke="none"></polygon>
         </svg>
         <span id="yt-a-hero-count">0</span>
+      </span>
+      <span class="yt-assist-sep"></span>
+      <span class="yt-assist-metric" title="Overall YouTube time today">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15.5 14"></polyline>
+        </svg>
+        <span id="yt-a-hero-day">0s</span>
       </span>
       <span class="yt-assist-sep"></span>
       <span class="yt-assist-metric" title="Current session time">
@@ -655,14 +663,6 @@
           <path d="M9 2h6"></path>
         </svg>
         <span id="yt-a-hero-sess">0s</span>
-      </span>
-      <span class="yt-assist-sep"></span>
-      <span class="yt-assist-metric" title="Overall YouTube time today">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle>
-          <polyline points="12 7 12 12 15.5 14"></polyline>
-        </svg>
-        <span id="yt-a-hero-day">0s</span>
       </span>
       <span class="yt-assist-fs-hide" id="yt-a-fs-hide" role="button" tabindex="0" title="Hide until exiting full screen" aria-label="Hide in full screen">✕</span>
     `;
@@ -731,12 +731,16 @@
     const session = getDisplaySessionStats();
     const surface = getSurfaceType();
 
-    const heroCount = surface === 'shorts' ? session.shortsCount : session.videosCount + session.shortsCount;
-    const heroSessMs = surface === 'shorts' ? session.shortsMs : session.totalMs;
+    const isShorts = surface === 'shorts';
+    const heroCount = isShorts ? today.shortsCount : today.videosCount + today.shortsCount;
+    const countWrap = pill.querySelector('#yt-a-hero-count-wrap');
+    if (countWrap) {
+      countWrap.title = isShorts ? 'Shorts watched today' : 'Videos & Shorts watched today';
+    }
 
     pill.querySelector('#yt-a-hero-count').textContent = String(heroCount);
-    pill.querySelector('#yt-a-hero-sess').textContent = formatShortDuration(heroSessMs);
     pill.querySelector('#yt-a-hero-day').textContent = formatShortDuration(today.totalMs);
+    pill.querySelector('#yt-a-hero-sess').textContent = formatShortDuration(session.totalMs);
 
     const existingPop = document.getElementById(POPOVER_ID);
     if (!isPopoverOpen) {
