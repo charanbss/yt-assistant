@@ -17,7 +17,7 @@
         </div>
       </div>
       <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Assistant">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3v8" />
           <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
         </svg>
@@ -25,19 +25,25 @@
     </header>
 
     <section class="hero-grid" aria-label="Today's usage summary">
-      <div class="hero-circle hero-total">
-        <span class="hero-label">Today</span>
-        <strong id="pop-today-total" class="hero-value">0s</strong>
+      <div class="hero-item">
+        <div class="hero-circle hero-total">
+          <strong id="pop-today-total" class="hero-value">0s</strong>
+          <span class="hero-label">Today</span>
+        </div>
         <span class="hero-sub">Total</span>
       </div>
-      <div class="hero-circle hero-videos">
-        <span class="hero-label">Videos</span>
-        <strong id="pop-today-videos" class="hero-value">0s</strong>
+      <div class="hero-item">
+        <div class="hero-circle hero-videos">
+          <strong id="pop-today-videos" class="hero-value">0s</strong>
+          <span class="hero-label">Videos</span>
+        </div>
         <span id="pop-today-videos-count" class="hero-sub">0 watched</span>
       </div>
-      <div class="hero-circle hero-shorts">
-        <span class="hero-label">Shorts</span>
-        <strong id="pop-today-shorts" class="hero-value">0s</strong>
+      <div class="hero-item">
+        <div class="hero-circle hero-shorts">
+          <strong id="pop-today-shorts" class="hero-value">0s</strong>
+          <span class="hero-label">Shorts</span>
+        </div>
         <span id="pop-today-shorts-count" class="hero-sub">0 watched</span>
       </div>
     </section>
@@ -45,15 +51,13 @@
     <div id="settings-group" class="settings-group">
       <section class="card">
         <div class="field">
-          <span class="field-label">Default sidebar view</span>
+          <span class="field-label">Sidebar default</span>
           <div class="segmented" role="group" aria-label="Default sidebar view">
             <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
             <button type="button" class="seg-btn" data-mode="comments">Comments</button>
             <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
           </div>
         </div>
-
-        <div class="divider"></div>
 
         <div class="toggle-row">
           <span class="toggle-label">Auto-expand description</span>
@@ -74,24 +78,26 @@
           </div>
         </div>
 
-        <div class="divider"></div>
-
         <div class="dual-select-grid">
           <div class="field">
             <label for="day-start-select" class="field-label">Day starts</label>
-            <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+            <div class="select-wrap">
+              <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+            </div>
           </div>
           <div class="field">
             <label for="break-select" class="field-label">Break reminder</label>
-            <select id="break-select" class="select-input" aria-label="Break reminder">
-              <option value="0">Off</option>
-              <option value="15">15 min</option>
-              <option value="30">30 min</option>
-              <option value="45">45 min</option>
-              <option value="60">1 hour</option>
-              <option value="90">1.5 hours</option>
-              <option value="120">2 hours</option>
-            </select>
+            <div class="select-wrap">
+              <select id="break-select" class="select-input" aria-label="Break reminder">
+                <option value="0">Off</option>
+                <option value="15">15 min</option>
+                <option value="30">30 min</option>
+                <option value="45">45 min</option>
+                <option value="60">1 hour</option>
+                <option value="90">1.5 hours</option>
+                <option value="120">2 hours</option>
+              </select>
+            </div>
           </div>
         </div>
       </section>
@@ -122,13 +128,13 @@
           <button type="button" class="theme-btn" data-theme="light">Light</button>
         </div>
         <div class="footer-actions">
+          <input type="file" id="import-file-input" accept=".json,application/json" hidden />
+          <button type="button" id="import-btn" class="action-btn">Import</button>
           <button type="button" id="export-btn" class="action-btn">Export</button>
           <button type="button" id="reset-btn" class="action-btn danger-outline">Reset</button>
         </div>
       </div>
-      <p class="hint">
-        Local-only · <code>Alt+1/2/3</code> · <code>Alt+S</code>
-      </p>
+      <p class="hint">Local-only · Alt+1/2/3 · Alt+S</p>
     </footer>
   </main>
   <script src="popup.js"></script>

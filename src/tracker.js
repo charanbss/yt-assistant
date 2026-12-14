@@ -899,6 +899,13 @@
                   trackingSince = getYouTubeDayKey(Date.now(), dayStartHour);
                   clearLocalBackup();
                   renderOverlay();
+                } else if (changes[HOURLY_USAGE_KEY] && changes[HOURLY_USAGE_KEY].newValue) {
+                  hourlyUsage = changes[HOURLY_USAGE_KEY].newValue;
+                  if (changes[TRACKING_SINCE_KEY] && changes[TRACKING_SINCE_KEY].newValue) {
+                    trackingSince = changes[TRACKING_SINCE_KEY].newValue;
+                  }
+                  saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+                  renderOverlay();
                 }
                 if (changes[DAY_START_HOUR_KEY]) {
                   dayStartHour = Number(changes[DAY_START_HOUR_KEY].newValue ?? 9);

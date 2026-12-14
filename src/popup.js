@@ -36,6 +36,8 @@
   const popTodayVideosCount = document.getElementById('pop-today-videos-count');
   const popTodayShorts = document.getElementById('pop-today-shorts');
   const popTodayShortsCount = document.getElementById('pop-today-shorts-count');
+  const importBtn = document.getElementById('import-btn');
+  const importFileInput = document.getElementById('import-file-input');
   const exportBtn = document.getElementById('export-btn');
   const resetBtn = document.getElementById('reset-btn');
 
@@ -350,24 +352,265 @@
     });
   }
 
-  exportBtn.addEventListener('click', () => {
-    chrome.storage.local.get([HOURLY_USAGE_KEY, DAY_START_HOUR_KEY, TRACKING_SINCE_KEY], (res) => {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        dayStartHour: Object.prototype.hasOwnProperty.call(res, DAY_START_HOUR_KEY)
-          ? Number(res[DAY_START_HOUR_KEY])
-          : 9,
-        trackingSince: res[TRACKING_SINCE_KEY] || getYouTubeDayKey(Date.now(), savedDayStartHour),
-        hourlyUsage: res[HOURLY_USAGE_KEY] || {},
+  function formatDetailedDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const hours = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (hours > 0) {
+      return `${hours}h ${mins}m ${secs}s`;
+    }
+    if (mins > 0) {
+      return `${mins}m ${secs}s`;
+    }
+    return `${secs}s`;
+  }
+
+  function sanitizeBucket(raw) {
+    const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+    return {
+      totalMs: num(raw && raw.totalMs),
+      videoMs: num(raw && raw.videoMs),
+      shortsMs: num(raw && raw.shortsMs),
+      browseMs: num(raw && raw.browseMs),
+      videosCount: num(raw && raw.videosCount),
+      shortsCount: num(raw && raw.shortsCount),
+    };
+  }
+
+  function showInfoBanner(message) {
+    bannerText.textContent = message;
+    bannerActions.hidden = activeYouTubeTabId === null;
+    applyBanner.hidden = false;
+  }
+
+  function buildDetailedExportPayload(localRes, syncRes) {
+    const startHour = Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)
+      ? Number(localRes[DAY_START_HOUR_KEY])
+      : savedDayStartHour;
+    const hourlyUsage = localRes[HOURLY_USAGE_KEY] || {};
+    const trackingSince = localRes[TRACKING_SINCE_KEY] || getYouTubeDayKey(Date.now(), startHour);
+
+    const lifetime = {
+      totalMs: 0,
+      videoMs: 0,
+      shortsMs: 0,
+      browseMs: 0,
+      videosCount: 0,
+      shortsCount: 0,
+    };
+    const dailyMap = {};
+    const sortedHourKeys = Object.keys(hourlyUsage).sort();
+
+    for (const hk of sortedHourKeys) {
+      const bucket = sanitizeBucket(hourlyUsage[hk]);
+      lifetime.totalMs += bucket.totalMs;
+      lifetime.videoMs += bucket.videoMs;
+      lifetime.shortsMs += bucket.shortsMs;
+      lifetime.browseMs += bucket.browseMs;
+      lifetime.videosCount += bucket.videosCount;
+      lifetime.shortsCount += bucket.shortsCount;
+
+      const match = /^(\d{4}-\d{2}-\d{2})T(\d{2})$/.exec(hk);
+      if (!match) {
+        continue;
+      }
+      const [y, m, d] = match[1].split('-').map(Number);
+      const hr = Number(match[2]);
+      const ts = new Date(y, m - 1, d, hr, 0, 0, 0).getTime();
+      const dayKey = getYouTubeDayKey(ts, startHour);
+
+      if (!dailyMap[dayKey]) {
+        dailyMap[dayKey] = {
+          totalMs: 0,
+          totalFormatted: '0s',
+          videoMs: 0,
+          shortsMs: 0,
+          browseMs: 0,
+          videosCount: 0,
+          shortsCount: 0,
+          hourlyBreakdown: {},
+        };
+      }
+      const dayEntry = dailyMap[dayKey];
+      dayEntry.totalMs += bucket.totalMs;
+      dayEntry.videoMs += bucket.videoMs;
+      dayEntry.shortsMs += bucket.shortsMs;
+      dayEntry.browseMs += bucket.browseMs;
+      dayEntry.videosCount += bucket.videosCount;
+      dayEntry.shortsCount += bucket.shortsCount;
+      dayEntry.totalFormatted = formatDetailedDuration(dayEntry.totalMs);
+      dayEntry.hourlyBreakdown[hk] = {
+        ...bucket,
+        totalFormatted: formatDetailedDuration(bucket.totalMs),
       };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `yt-assistant-trends-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
+    }
+
+    const activeDays = Object.values(dailyMap).filter((d) => d.totalMs > 0).length;
+    const activeHours = sortedHourKeys.filter((k) => sanitizeBucket(hourlyUsage[k]).totalMs > 0).length;
+    const manifest = chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest() : null;
+
+    return {
+      schemaVersion: 2,
+      app: 'YT Assistant',
+      appVersion: manifest ? manifest.version : '2.0.1',
+      exportedAt: new Date().toISOString(),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
+      dayStartHour: startHour,
+      trackingSince,
+      settings: {
+        extensionEnabled: Object.prototype.hasOwnProperty.call(syncRes, EXT_ENABLED_KEY)
+          ? Boolean(syncRes[EXT_ENABLED_KEY])
+          : savedExtEnabled,
+        sidebarMode: normalizeMode(syncRes[MODE_KEY] || savedMode),
+        autoExpandDescription: Object.prototype.hasOwnProperty.call(syncRes, AUTO_EXPAND_KEY)
+          ? Boolean(syncRes[AUTO_EXPAND_KEY])
+          : savedAutoExpand,
+        popupTheme: normalizeTheme(syncRes[THEME_KEY] || savedTheme),
+        overlayMode: normalizeOverlayMode(localRes[OVERLAY_MODE_KEY] || savedOverlayMode),
+        breakReminderMinutes: Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)
+          ? Number(localRes[BREAK_MINUTES_KEY])
+          : savedBreakMinutes,
+        dayStartHour: startHour,
+      },
+      summary: {
+        ...lifetime,
+        totalFormatted: formatDetailedDuration(lifetime.totalMs),
+        activeDays,
+        activeHours,
+        averageDailyMs: activeDays > 0 ? Math.round(lifetime.totalMs / activeDays) : 0,
+        averageDailyFormatted: formatDetailedDuration(activeDays > 0 ? Math.round(lifetime.totalMs / activeDays) : 0),
+      },
+      dailySummary: dailyMap,
+      currentSession: localRes[CURRENT_SESSION_KEY] || null,
+      breakState: localRes[BREAK_STATE_KEY] || null,
+      hourlyUsage,
+    };
+  }
+
+  exportBtn.addEventListener('click', () => {
+    chrome.storage.local.get(
+      [
+        HOURLY_USAGE_KEY,
+        DAY_START_HOUR_KEY,
+        TRACKING_SINCE_KEY,
+        CURRENT_SESSION_KEY,
+        BREAK_STATE_KEY,
+        OVERLAY_MODE_KEY,
+        BREAK_MINUTES_KEY,
+      ],
+      (localRes) => {
+        chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, AUTO_EXPAND_KEY, THEME_KEY], (syncRes) => {
+          const payload = buildDetailedExportPayload(localRes || {}, syncRes || {});
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `yt-assistant-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showInfoBanner(`Exported ${payload.summary.totalFormatted} across ${payload.summary.activeDays} active day(s).`);
+        });
+      }
+    );
+  });
+
+  importBtn.addEventListener('click', () => {
+    importFileInput.value = '';
+    importFileInput.click();
+  });
+
+  importFileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('Invalid JSON structure');
+        }
+
+        const incomingHourly =
+          parsed.hourlyUsage && typeof parsed.hourlyUsage === 'object' ? parsed.hourlyUsage : null;
+        if (!incomingHourly) {
+          throw new Error('Missing hourlyUsage data');
+        }
+
+        chrome.storage.local.get([HOURLY_USAGE_KEY, TRACKING_SINCE_KEY, DAY_START_HOUR_KEY], (existing) => {
+          const merged = { ...(existing[HOURLY_USAGE_KEY] || {}) };
+          let importedHours = 0;
+
+          for (const [hk, rawBucket] of Object.entries(incomingHourly)) {
+            if (!/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(hk) || !rawBucket || typeof rawBucket !== 'object') {
+              continue;
+            }
+            const clean = sanitizeBucket(rawBucket);
+            const prev = sanitizeBucket(merged[hk]);
+            merged[hk] = {
+              totalMs: Math.max(prev.totalMs, clean.totalMs),
+              videoMs: Math.max(prev.videoMs, clean.videoMs),
+              shortsMs: Math.max(prev.shortsMs, clean.shortsMs),
+              browseMs: Math.max(prev.browseMs, clean.browseMs),
+              videosCount: Math.max(prev.videosCount, clean.videosCount),
+              shortsCount: Math.max(prev.shortsCount, clean.shortsCount),
+            };
+            importedHours += 1;
+          }
+
+          if (importedHours === 0) {
+            showInfoBanner('No valid hourly usage records found in that file.');
+            return;
+          }
+
+          const existingSince = existing[TRACKING_SINCE_KEY];
+          const incomingSince = typeof parsed.trackingSince === 'string' ? parsed.trackingSince : '';
+          let nextSince = existingSince || incomingSince || getYouTubeDayKey(Date.now(), savedDayStartHour);
+          if (existingSince && incomingSince && incomingSince < existingSince) {
+            nextSince = incomingSince;
+          }
+
+          const localUpdate = {
+            [HOURLY_USAGE_KEY]: merged,
+            [TRACKING_SINCE_KEY]: nextSince,
+          };
+
+          if (parsed.settings && typeof parsed.settings === 'object') {
+            if (Number.isInteger(Number(parsed.settings.dayStartHour))) {
+              savedDayStartHour = Number(parsed.settings.dayStartHour);
+              dayStartSelect.value = String(savedDayStartHour);
+              localUpdate[DAY_START_HOUR_KEY] = savedDayStartHour;
+            }
+            if (parsed.settings.overlayMode) {
+              savedOverlayMode = normalizeOverlayMode(parsed.settings.overlayMode);
+              updateOverlayUI(savedOverlayMode);
+              localUpdate[OVERLAY_MODE_KEY] = savedOverlayMode;
+            }
+            if (Number.isFinite(Number(parsed.settings.breakReminderMinutes))) {
+              savedBreakMinutes = Number(parsed.settings.breakReminderMinutes);
+              breakSelect.value = String(savedBreakMinutes);
+              localUpdate[BREAK_MINUTES_KEY] = savedBreakMinutes;
+            }
+          } else if (Number.isInteger(Number(parsed.dayStartHour))) {
+            savedDayStartHour = Number(parsed.dayStartHour);
+            dayStartSelect.value = String(savedDayStartHour);
+            localUpdate[DAY_START_HOUR_KEY] = savedDayStartHour;
+          }
+
+          chrome.storage.local.remove([LAST_RESET_AT_KEY], () => {
+            chrome.storage.local.set(localUpdate, () => {
+              updateTodaySummary(merged, savedDayStartHour);
+              showInfoBanner(`Imported ${importedHours} hour bucket(s) into local storage.`);
+            });
+          });
+        });
+      } catch {
+        showInfoBanner('Could not import file. Please select a valid YT Assistant JSON backup.');
+      }
+    };
+    reader.readAsText(file);
   });
 
   resetBtn.addEventListener('click', () => {
