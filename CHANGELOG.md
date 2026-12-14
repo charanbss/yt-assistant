@@ -2,6 +2,11 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.1.1] - 2026-12-15
+
+### Fixed
+- **30-Second Inactivity Stop**: Stops the usage timer after 30 seconds when no video is playing and you are inactive/off the tab, resuming immediately when you return (continuing the same session if under 15 minutes or starting a new session after 15+ minutes).
+
 ## [2.1.0] - 2026-12-15
 
 ### Highlights & Improvements
