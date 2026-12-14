@@ -16,6 +16,7 @@
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
+  const LAST_RESET_AT_KEY = 'ytLastResetAt';
 
   const MODES = ['suggestions', 'comments', 'ask'];
   const OVERLAY_MODES = ['masthead', 'floating', 'off'];
@@ -406,6 +407,7 @@
           [CURRENT_SESSION_KEY]: null,
           [BREAK_STATE_KEY]: { elapsedMs: 0, lastTickAt: Date.now() },
           [LAST_TICK_AT_KEY]: 0,
+          [LAST_RESET_AT_KEY]: Date.now(),
           [TRACKING_SINCE_KEY]: todayKey,
         },
         () => {

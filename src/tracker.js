@@ -11,6 +11,8 @@
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
+  const LAST_RESET_AT_KEY = 'ytLastResetAt';
+  const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
 
   const SESSION_GAP_MS = 5 * 60 * 1000;
   const TICK_INTERVAL_MS = 1000;
@@ -244,8 +246,54 @@
     }
   }
 
+  function saveLocalBackup(hours, since, session) {
+    try {
+      if (!hours || Object.keys(hours).length === 0) {
+        return;
+      }
+      localStorage.setItem(
+        BACKUP_STORAGE_KEY,
+        JSON.stringify({
+          hourlyUsage: hours,
+          trackingSince: since || '',
+          currentSession: session || null,
+          savedAt: Date.now(),
+        })
+      );
+    } catch {
+      // Ignore storage quota or disabled localStorage errors
+    }
+  }
+
+  function loadLocalBackup() {
+    try {
+      const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.hourlyUsage && typeof parsed.hourlyUsage === 'object') {
+        return parsed;
+      }
+    } catch {
+      // Ignore malformed backup
+    }
+    return null;
+  }
+
+  function clearLocalBackup() {
+    try {
+      localStorage.removeItem(BACKUP_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+
   function flushUsage() {
     if (!hasPendingDelta()) {
+      return;
+    }
+    if (!chrome.runtime || !chrome.runtime.id) {
       return;
     }
     const deltaToFlush = { ...pendingDelta };
@@ -256,6 +304,9 @@
       chrome.storage.local.get(
         [HOURLY_USAGE_KEY, CURRENT_SESSION_KEY, TRACKING_SINCE_KEY, BREAK_STATE_KEY, LAST_TICK_AT_KEY],
         (result) => {
+          if (chrome.runtime.lastError || !result || !chrome.runtime.id) {
+            return;
+          }
           const now = Date.now();
           const hours = result[HOURLY_USAGE_KEY] || {};
           const hourKey = getHourKey(now);
@@ -309,6 +360,7 @@
             [TRACKING_SINCE_KEY]: since,
             [LAST_TICK_AT_KEY]: now,
           });
+          saveLocalBackup(hours, since, session);
           renderOverlay();
         }
       );
@@ -676,6 +728,20 @@
     }
 
     tickTimer = setInterval(() => {
+      if (!chrome.runtime || !chrome.runtime.id) {
+        if (hasPendingDelta()) {
+          const now = Date.now();
+          const hk = getHourKey(now);
+          const hoursCopy = { ...hourlyUsage };
+          hoursCopy[hk] = { ...createEmptyBucket(), ...(hoursCopy[hk] || {}) };
+          addBucket(hoursCopy[hk], pendingDelta);
+          pendingDelta = createEmptyBucket();
+          saveLocalBackup(hoursCopy, trackingSince, currentSession);
+        }
+        clearInterval(tickTimer);
+        tickTimer = null;
+        return;
+      }
       if (!extensionEnabled) {
         return;
       }
@@ -781,8 +847,12 @@
             OVERLAY_MODE_KEY,
             BREAK_MINUTES_KEY,
             BREAK_STATE_KEY,
+            LAST_RESET_AT_KEY,
           ],
           (localRes) => {
+            if (chrome.runtime.lastError || !localRes) {
+              return;
+            }
             if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
               dayStartHour = Number(localRes[DAY_START_HOUR_KEY]);
             }
@@ -796,6 +866,54 @@
             currentSession = localRes[CURRENT_SESSION_KEY] || null;
             breakState = localRes[BREAK_STATE_KEY] || { elapsedMs: 0, lastTickAt: Date.now() };
             trackingSince = localRes[TRACKING_SINCE_KEY] || getYouTubeDayKey(Date.now(), dayStartHour);
+
+            const hasHourly = hourlyUsage && Object.keys(hourlyUsage).length > 0;
+            const hasSince = Boolean(localRes[TRACKING_SINCE_KEY]);
+            const hasReset = Boolean(localRes[LAST_RESET_AT_KEY]);
+            if (!hasHourly && !hasSince && !hasReset) {
+              const backup = loadLocalBackup();
+              if (backup && Object.keys(backup.hourlyUsage).length > 0) {
+                hourlyUsage = backup.hourlyUsage;
+                trackingSince = backup.trackingSince || trackingSince;
+                currentSession = backup.currentSession || null;
+                chrome.storage.local.set({
+                  [HOURLY_USAGE_KEY]: hourlyUsage,
+                  [TRACKING_SINCE_KEY]: trackingSince,
+                  ...(currentSession ? { [CURRENT_SESSION_KEY]: currentSession } : {}),
+                });
+              }
+            } else if (hasHourly) {
+              saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+            }
+
+            if (chrome.storage && chrome.storage.onChanged) {
+              chrome.storage.onChanged.addListener((changes, area) => {
+                if (area !== 'local') {
+                  return;
+                }
+                if (changes[LAST_RESET_AT_KEY]) {
+                  hourlyUsage = {};
+                  currentSession = null;
+                  pendingDelta = createEmptyBucket();
+                  breakState = { elapsedMs: 0, lastTickAt: Date.now() };
+                  trackingSince = getYouTubeDayKey(Date.now(), dayStartHour);
+                  clearLocalBackup();
+                  renderOverlay();
+                }
+                if (changes[DAY_START_HOUR_KEY]) {
+                  dayStartHour = Number(changes[DAY_START_HOUR_KEY].newValue ?? 9);
+                  renderOverlay();
+                }
+                if (changes[OVERLAY_MODE_KEY]) {
+                  overlayMode = changes[OVERLAY_MODE_KEY].newValue || 'masthead';
+                  renderOverlay();
+                }
+                if (changes[BREAK_MINUTES_KEY]) {
+                  breakReminderMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
+                }
+              });
+            }
+
             startTracking();
           }
         );
