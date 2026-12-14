@@ -316,6 +316,35 @@
       return;
     }
     if (!chrome.runtime || !chrome.runtime.id) {
+      const now = Date.now();
+      const hk = getHourKey(now);
+      const delta = { ...pendingDelta };
+      pendingDelta = createEmptyBucket();
+      lastFlushAt = now;
+
+      if (!hourlyUsage[hk]) {
+        hourlyUsage[hk] = createEmptyBucket();
+      }
+      addBucket(hourlyUsage[hk], delta);
+
+      if (!currentSession || now - currentSession.lastActiveAt > SESSION_GAP_MS) {
+        currentSession = {
+          ...createEmptyBucket(),
+          startedAt: now,
+          lastActiveAt: now,
+        };
+      }
+      addBucket(currentSession, delta);
+      currentSession.lastActiveAt = now;
+
+      if (!breakState || now - breakState.lastTickAt > SESSION_GAP_MS) {
+        breakState = { elapsedMs: 0, lastTickAt: now };
+      }
+      breakState.elapsedMs += delta.totalMs;
+      breakState.lastTickAt = now;
+
+      saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+      renderOverlay();
       return;
     }
     const deltaToFlush = { ...pendingDelta };
@@ -750,20 +779,6 @@
     }
 
     tickTimer = setInterval(() => {
-      if (!chrome.runtime || !chrome.runtime.id) {
-        if (hasPendingDelta()) {
-          const now = Date.now();
-          const hk = getHourKey(now);
-          const hoursCopy = { ...hourlyUsage };
-          hoursCopy[hk] = { ...createEmptyBucket(), ...(hoursCopy[hk] || {}) };
-          addBucket(hoursCopy[hk], pendingDelta);
-          pendingDelta = createEmptyBucket();
-          saveLocalBackup(hoursCopy, trackingSince, currentSession);
-        }
-        clearInterval(tickTimer);
-        tickTimer = null;
-        return;
-      }
       if (!extensionEnabled) {
         return;
       }
@@ -872,6 +887,7 @@
             OVERLAY_MODE_KEY,
             BREAK_MINUTES_KEY,
             BREAK_STATE_KEY,
+            LAST_TICK_AT_KEY,
             LAST_RESET_AT_KEY,
           ],
           (localRes) => {
@@ -894,6 +910,7 @@
 
             const now = Date.now();
             const lastResetAt = Number(localRes[LAST_RESET_AT_KEY] || 0);
+            const lastTickAt = Number(localRes[LAST_TICK_AT_KEY] || 0);
             const hasHourly = hourlyUsage && Object.keys(hourlyUsage).length > 0;
             const hasSince = Boolean(localRes[TRACKING_SINCE_KEY]);
             const hasReset = Boolean(lastResetAt);
@@ -911,6 +928,35 @@
                 });
               }
             } else {
+              let needsStorageSync = false;
+              const storagePatch = {};
+
+              if (backup && Number(backup.savedAt || 0) > Math.max(lastTickAt, lastResetAt)) {
+                for (const [hk, b] of Object.entries(backup.hourlyUsage || {})) {
+                  const prev = hourlyUsage[hk] || createEmptyBucket();
+                  const next = {
+                    totalMs: Math.max(Number(prev.totalMs || 0), Number(b.totalMs || 0)),
+                    videoMs: Math.max(Number(prev.videoMs || 0), Number(b.videoMs || 0)),
+                    shortsMs: Math.max(Number(prev.shortsMs || 0), Number(b.shortsMs || 0)),
+                    browseMs: Math.max(Number(prev.browseMs || 0), Number(b.browseMs || 0)),
+                    videosCount: Math.max(Number(prev.videosCount || 0), Number(b.videosCount || 0)),
+                    shortsCount: Math.max(Number(prev.shortsCount || 0), Number(b.shortsCount || 0)),
+                  };
+                  if (
+                    next.totalMs !== prev.totalMs ||
+                    next.videosCount !== prev.videosCount ||
+                    next.shortsCount !== prev.shortsCount
+                  ) {
+                    hourlyUsage[hk] = next;
+                    needsStorageSync = true;
+                  }
+                }
+                if (needsStorageSync) {
+                  storagePatch[HOURLY_USAGE_KEY] = hourlyUsage;
+                  storagePatch[LAST_TICK_AT_KEY] = Number(backup.savedAt);
+                }
+              }
+
               if (
                 backup &&
                 backup.currentSession &&
@@ -920,9 +966,14 @@
                   Number(backup.currentSession.lastActiveAt || 0) > Number(currentSession.lastActiveAt || 0))
               ) {
                 currentSession = backup.currentSession;
-                chrome.storage.local.set({ [CURRENT_SESSION_KEY]: currentSession });
+                storagePatch[CURRENT_SESSION_KEY] = currentSession;
+                needsStorageSync = true;
               }
-              if (hasHourly) {
+
+              if (needsStorageSync) {
+                chrome.storage.local.set(storagePatch);
+              }
+              if (hasHourly || needsStorageSync) {
                 saveLocalBackup(hourlyUsage, trackingSince, currentSession);
               }
             }
