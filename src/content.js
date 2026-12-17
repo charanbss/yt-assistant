@@ -15,6 +15,9 @@
   const PLACEHOLDER_ID = 'yt-cs-comments-placeholder';
   const BAR_ID = 'yt-cs-control-bar';
   const CHAT_BAR_ID = 'yt-cs-chat-bar';
+  const FUNDRAISER_BAR_ID = 'yt-cs-fundraiser-bar';
+  const FUNDRAISER_PLACEHOLDER_ID = 'yt-cs-fundraiser-placeholder';
+  const FUNDRAISER_SHELF_CLASS = 'yt-cs-fundraiser-shelf';
   const ASK_NOTICE_ID = 'yt-cs-ask-notice';
 
   const compactFormatter = new Intl.NumberFormat('en', {
@@ -30,6 +33,7 @@
   let askTriggeredForUrl = '';
   let wasAskPanelExpanded = false;
   let isChatCollapsed = false;
+  let isFundraiserCollapsed = true;
   let autoCollapsedByScroll = false;
   let lastAutoCollapseTime = 0;
   let prevCommentsScrollTop = 0;
@@ -533,6 +537,118 @@
     }
   }
 
+  function findFundraiserShelf(flexy) {
+    if (!flexy) {
+      return null;
+    }
+    const candidates = flexy.querySelectorAll('ytd-donation-shelf-renderer, #donation-shelf');
+    for (const el of candidates) {
+      if (el.id === 'donation-shelf' && el.querySelector('ytd-donation-shelf-renderer')) {
+        continue;
+      }
+      if (el.hasAttribute('hidden') || el.closest('[hidden]')) {
+        continue;
+      }
+      if (el.childElementCount === 0 || !(el.textContent || '').trim()) {
+        continue;
+      }
+      const hasActionOrContent = Boolean(
+        el.querySelector('button, yt-button-shape, a, #donate-button, #title, h2, h3, tp-yt-paper-button')
+      );
+      if (hasActionOrContent) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function restoreFundraiser() {
+    const bar = document.getElementById(FUNDRAISER_BAR_ID);
+    if (bar && bar.parentElement) {
+      bar.remove();
+    }
+    const placeholder = document.getElementById(FUNDRAISER_PLACEHOLDER_ID);
+    const shelf = document.querySelector(`.${FUNDRAISER_SHELF_CLASS}`);
+    if (shelf) {
+      shelf.classList.remove(FUNDRAISER_SHELF_CLASS, 'yt-cs-fundraiser-collapsed');
+      if (placeholder && placeholder.parentElement && shelf.parentElement !== placeholder.parentElement) {
+        placeholder.parentElement.insertBefore(shelf, placeholder);
+      }
+    }
+    if (placeholder && placeholder.parentElement) {
+      placeholder.remove();
+    }
+  }
+
+  function ensureFundraiserSection(secondary, flexy) {
+    const shelf = findFundraiserShelf(flexy);
+    if (!shelf || !secondary) {
+      restoreFundraiser();
+      return;
+    }
+
+    if (!secondary.contains(shelf) || shelf.parentElement !== secondary) {
+      const originalParent = shelf.parentElement;
+      if (originalParent && originalParent !== secondary) {
+        let placeholder = document.getElementById(FUNDRAISER_PLACEHOLDER_ID);
+        if (!placeholder) {
+          placeholder = document.createElement('span');
+          placeholder.id = FUNDRAISER_PLACEHOLDER_ID;
+          placeholder.hidden = true;
+        }
+        if (placeholder.parentElement !== originalParent) {
+          originalParent.insertBefore(placeholder, shelf);
+        }
+      }
+      secondary.appendChild(shelf);
+    }
+
+    shelf.classList.add(FUNDRAISER_SHELF_CLASS);
+    shelf.classList.toggle('yt-cs-fundraiser-collapsed', isFundraiserCollapsed);
+
+    let bar = document.getElementById(FUNDRAISER_BAR_ID);
+    if (!bar) {
+      bar = document.createElement('button');
+      bar.type = 'button';
+      bar.id = FUNDRAISER_BAR_ID;
+      bar.className = 'yt-cs-fundraiser-bar';
+
+      const labelWrap = document.createElement('span');
+      labelWrap.className = 'yt-cs-fundraiser-label';
+      labelWrap.innerHTML =
+        '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span id="yt-cs-fundraiser-title">Fundraiser</span>';
+
+      const chevron = document.createElement('span');
+      chevron.className = 'yt-cs-chat-chevron';
+
+      bar.appendChild(labelWrap);
+      bar.appendChild(chevron);
+
+      bar.addEventListener('click', () => {
+        isFundraiserCollapsed = !isFundraiserCollapsed;
+        scheduleSync();
+      });
+    }
+
+    const titleSpan = bar.querySelector('#yt-cs-fundraiser-title');
+    if (titleSpan) {
+      const headingEl = shelf.querySelector('#title, h2, h3, yt-formatted-string.title');
+      const rawTitle = headingEl ? (headingEl.textContent || '').trim() : '';
+      titleSpan.textContent = rawTitle ? `Fundraiser · ${rawTitle}` : 'Fundraiser';
+      bar.title = rawTitle || 'Fundraiser';
+    }
+
+    bar.setAttribute('aria-expanded', String(!isFundraiserCollapsed));
+    const chevron = bar.querySelector('.yt-cs-chat-chevron');
+    if (chevron) {
+      chevron.textContent = isFundraiserCollapsed ? '▸' : '▾';
+    }
+
+    if (bar.parentElement !== secondary) {
+      secondary.insertBefore(bar, shelf);
+    }
+  }
+
   function syncState() {
     syncScheduled = false;
     document.documentElement.dataset.ytCsMode = currentMode;
@@ -541,6 +657,7 @@
     if (!isWatchPage() || !flexy) {
       removeControlBar();
       removeChatBar();
+      restoreFundraiser();
       removeAskNotice();
       restoreComments();
       return;
@@ -552,6 +669,7 @@
     const secondaryInner = flexy.querySelector('#secondary #secondary-inner');
     if (secondary) {
       ensureControlBar(secondary, flexy);
+      ensureFundraiserSection(secondary, flexy);
     }
 
     if (currentMode === 'comments') {
@@ -637,6 +755,7 @@
       askTriggeredForUrl = '';
       wasAskPanelExpanded = false;
       isChatCollapsed = false;
+      isFundraiserCollapsed = true;
       autoCollapsedByScroll = false;
       lastAutoCollapseTime = 0;
       prevCommentsScrollTop = 0;
@@ -762,6 +881,13 @@
       const bar = document.getElementById(BAR_ID);
 
       if (secondary && (!bar || bar.parentElement !== secondary || secondary.firstElementChild !== bar)) {
+        scheduleSync();
+        return;
+      }
+
+      const fundraiserShelf = findFundraiserShelf(flexy);
+      const fundraiserBar = document.getElementById(FUNDRAISER_BAR_ID);
+      if ((fundraiserShelf && (!fundraiserBar || fundraiserBar.parentElement !== secondary)) || (!fundraiserShelf && fundraiserBar)) {
         scheduleSync();
         return;
       }

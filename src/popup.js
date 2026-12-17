@@ -34,6 +34,8 @@
   const popTodayTotal = document.getElementById('pop-today-total');
   const popTodayVideos = document.getElementById('pop-today-videos');
   const popTodayVideosCount = document.getElementById('pop-today-videos-count');
+  const popTodayMusic = document.getElementById('pop-today-music');
+  const popTodayMusicCount = document.getElementById('pop-today-music-count');
   const popTodayShorts = document.getElementById('pop-today-shorts');
   const popTodayShortsCount = document.getElementById('pop-today-shorts-count');
   const importBtn = document.getElementById('import-btn');
@@ -178,6 +180,8 @@
     let totalMs = 0;
     let videoMs = 0;
     let videosCount = 0;
+    let musicMs = 0;
+    let musicCount = 0;
     let shortsMs = 0;
     let shortsCount = 0;
     for (let i = 0; i < 24; i += 1) {
@@ -187,6 +191,8 @@
         totalMs += bucket.totalMs || 0;
         videoMs += bucket.videoMs || 0;
         videosCount += bucket.videosCount || 0;
+        musicMs += bucket.musicMs || 0;
+        musicCount += bucket.musicCount || 0;
         shortsMs += bucket.shortsMs || 0;
         shortsCount += bucket.shortsCount || 0;
       }
@@ -194,6 +200,8 @@
     popTodayTotal.textContent = formatShortDuration(totalMs);
     popTodayVideos.textContent = formatShortDuration(videoMs);
     popTodayVideosCount.textContent = `${videosCount} watched`;
+    popTodayMusic.textContent = formatShortDuration(musicMs);
+    popTodayMusicCount.textContent = `${musicCount} watched`;
     popTodayShorts.textContent = formatShortDuration(shortsMs);
     popTodayShortsCount.textContent = `${shortsCount} watched`;
   }
@@ -366,9 +374,11 @@
     return {
       totalMs: num(raw && raw.totalMs),
       videoMs: num(raw && raw.videoMs),
+      musicMs: num(raw && raw.musicMs),
       shortsMs: num(raw && raw.shortsMs),
       browseMs: num(raw && raw.browseMs),
       videosCount: num(raw && raw.videosCount),
+      musicCount: num(raw && raw.musicCount),
       shortsCount: num(raw && raw.shortsCount),
     };
   }
@@ -389,9 +399,11 @@
     const lifetime = {
       totalMs: 0,
       videoMs: 0,
+      musicMs: 0,
       shortsMs: 0,
       browseMs: 0,
       videosCount: 0,
+      musicCount: 0,
       shortsCount: 0,
     };
     const dailyMap = {};
@@ -401,9 +413,11 @@
       const bucket = sanitizeBucket(hourlyUsage[hk]);
       lifetime.totalMs += bucket.totalMs;
       lifetime.videoMs += bucket.videoMs;
+      lifetime.musicMs += bucket.musicMs;
       lifetime.shortsMs += bucket.shortsMs;
       lifetime.browseMs += bucket.browseMs;
       lifetime.videosCount += bucket.videosCount;
+      lifetime.musicCount += bucket.musicCount;
       lifetime.shortsCount += bucket.shortsCount;
 
       const match = /^(\d{4}-\d{2}-\d{2})T(\d{2})$/.exec(hk);
@@ -420,9 +434,11 @@
           totalMs: 0,
           totalFormatted: '0s',
           videoMs: 0,
+          musicMs: 0,
           shortsMs: 0,
           browseMs: 0,
           videosCount: 0,
+          musicCount: 0,
           shortsCount: 0,
           hourlyBreakdown: {},
         };
@@ -430,9 +446,11 @@
       const dayEntry = dailyMap[dayKey];
       dayEntry.totalMs += bucket.totalMs;
       dayEntry.videoMs += bucket.videoMs;
+      dayEntry.musicMs += bucket.musicMs;
       dayEntry.shortsMs += bucket.shortsMs;
       dayEntry.browseMs += bucket.browseMs;
       dayEntry.videosCount += bucket.videosCount;
+      dayEntry.musicCount += bucket.musicCount;
       dayEntry.shortsCount += bucket.shortsCount;
       dayEntry.totalFormatted = formatDetailedDuration(dayEntry.totalMs);
       dayEntry.hourlyBreakdown[hk] = {
@@ -446,9 +464,9 @@
     const manifest = chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest() : null;
 
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       app: 'YT Assistant',
-      appVersion: manifest ? manifest.version : '2.0.1',
+      appVersion: manifest ? manifest.version : '2.2.0',
       exportedAt: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
       dayStartHour: startHour,
@@ -547,9 +565,11 @@
             merged[hk] = {
               totalMs: Math.max(prev.totalMs, clean.totalMs),
               videoMs: Math.max(prev.videoMs, clean.videoMs),
+              musicMs: Math.max(prev.musicMs, clean.musicMs),
               shortsMs: Math.max(prev.shortsMs, clean.shortsMs),
               browseMs: Math.max(prev.browseMs, clean.browseMs),
               videosCount: Math.max(prev.videosCount, clean.videosCount),
+              musicCount: Math.max(prev.musicCount, clean.musicCount),
               shortsCount: Math.max(prev.shortsCount, clean.shortsCount),
             };
             importedHours += 1;

@@ -1,15 +1,15 @@
 # Privacy Policy — YT Assistant
 
-**Last updated:** December 14, 2026
+**Last updated:** December 18, 2026
 
 YT Assistant is designed for strict local privacy. It does **not** collect, transmit, share, or sell any personal data, browsing history, analytics, or user activity to any external server or third party.
 
 ## How Data Is Stored
 
-- **Usage & Trend Metrics (`chrome.storage.local` only):** All YouTube and Shorts hourly time tracking, video/Shorts counts, session timers, break reminder state, and daily trend history (`ytHourlyUsage`, `ytCurrentSession`, `ytTrackingSince`, `ytDayStartHour`, `ytOverlayMode`, `ytBreakReminderMinutes`) are stored **exclusively on your local browser** via `chrome.storage.local`. This data is never synced to the cloud or sent outside your device.
+- **Usage & Trend Metrics (`chrome.storage.local` + local backup mirror):** All YouTube, Music, and Shorts hourly time tracking, item counts, session timers, break reminder state, floating pill position, and daily trend history (`ytHourlyUsage`, `ytCurrentSession`, `ytTrackingSince`, `ytDayStartHour`, `ytOverlayMode`, `ytFloatingPos`, `ytBreakReminderMinutes`) are stored **exclusively on your local browser** via `chrome.storage.local` (with a local `localStorage` backup mirror and tab-arbitration registry on `youtube.com` so data survives unpacked updates and multiple tabs never double-count). This data is never synced to the cloud or sent outside your device.
 - **UI Preferences (`chrome.storage.sync`):** Basic extension preferences (enable/disable state, default sidebar view, auto-expand description, and popup theme) are stored in `chrome.storage.sync`.
 - **No External Network Requests:** The extension runs solely on `youtube.com` in your browser and makes zero network calls.
-- **Manual Local Export & Reset:** You can export your local hourly trend history at any time as a JSON file (**Export**) or permanently purge local history (**Reset** with two-step confirmation) from the extension popup.
+- **Manual Local Export, Import & Reset:** You can export your local hourly trend history at any time as a detailed JSON backup (**Export**), restore/merge a backup (**Import**), or permanently purge local history (**Reset** with two-step confirmation) from the extension popup.
 
 ## Clearing Cookies & Browser Data
 

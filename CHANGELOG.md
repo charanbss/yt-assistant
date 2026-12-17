@@ -2,6 +2,22 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.2.0] - 2026-12-18
+
+### Added & Improved
+- **Separate Music Video Tracking (`youtube.com`)**:
+  - Automatically identifies music videos locally on `www.youtube.com` (via JSON-LD microformat `genre: "Music"`, Official Artist Channel badges, and music attribution/YouTube Music description cards—with `music.youtube.com` out of scope) and times them separately as **Music** (`musicMs` / `musicCount`), alongside **Videos**, **Shorts**, and **Browsing**.
+  - Added a **Music** circular hero ring in the popup, **Music** rows in the stats popover, a 3-color stacked 24-hour activity chart (**Videos**, **Music**, **Shorts**) with legend, and `schemaVersion: 3` Export/Import support (backward-compatible with older backups).
+  - Updated the hero pill count metric to always display today's combined **Videos + Music + Shorts** count across all surfaces.
+- **Random Movement Tasks on Break Reminders**:
+  - Break reminder dialogs now include a randomly selected physical movement task from a preloaded set of 10 quick activities to get you up and moving before clicking **OK** to resume playback.
+- **15-Second Paused-to-Browsing Transition**:
+  - Pausing a video or music video on `/watch` automatically transitions counting from **Videos** / **Music** into **Browsing** after **15 seconds** (while the 30-second idle stop still halts counting if there is no activity).
+- **Collapsible Fundraiser Bar**:
+  - When a watch page includes a YouTube fundraiser shelf, it now appears in a clean, collapsible **Fundraiser** bar directly above the sidebar across all modes—and stays completely hidden when no fundraiser is present.
+- **Multi-Tab Time Arbitration**:
+  - Across multiple open YouTube tabs, only **one** tab assigns usage time per second (`ytAssistTabRegistryV1`), with active **video/music playback taking precedence over browsing**, and non-leader tabs staying live-synced via `chrome.storage.onChanged`.
+
 ## [2.1.1] - 2026-12-15
 
 ### Fixed

@@ -14,11 +14,28 @@
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
   const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
+  const TAB_REGISTRY_KEY = 'ytAssistTabRegistryV1';
 
   const SESSION_GAP_MS = 15 * 60 * 1000;
   const IDLE_STOP_MS = 30 * 1000;
+  const PAUSED_TO_BROWSE_MS = 15 * 1000;
+  const TAB_TTL_MS = 3500;
   const TICK_INTERVAL_MS = 1000;
   const FLUSH_INTERVAL_MS = 4000;
+  const TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const BREAK_TASKS = [
+    'Stand up, walk to another room, and grab a full glass of water.',
+    'Step away from your desk and do 15 bodyweight squats or calf raises.',
+    'Walk around your space for 2 minutes and roll your shoulders back 10 times.',
+    'Stand up and look out a window at something far away for 30 seconds.',
+    'Stand up, reach both arms overhead for 20 seconds, then stretch your hamstrings.',
+    'Walk to the kitchen or hallway and back while taking 5 slow deep breaths.',
+    'Do 10 wall or desk push-ups and shake out your hands and legs.',
+    'Stand up and march in place or pace around the room for 60 seconds.',
+    'Step away from the screen, stretch your neck gently side-to-side, and refill your bottle.',
+    'Take a brisk 2-minute walk around your room or stairs before sitting back down.',
+  ];
 
   const PILL_ID = 'yt-assist-pill';
   const POPOVER_ID = 'yt-assist-popover';
@@ -40,18 +57,24 @@
   let pendingDelta = createEmptyBucket();
   let lastFlushAt = Date.now();
   let lastInteractionAt = Date.now();
+  let videoPausedAt = 0;
   let lastCountedUrl = '';
+  let currentVisit = { key: '', asMusic: false, recentVideoMs: 0, flushedCount: false };
+  const musicVideoCache = new Map();
   let tickTimer = null;
   let pausedVideosByReminder = [];
   let isBreakModalOpen = false;
+  let lastBreakTaskIdx = -1;
 
   function createEmptyBucket() {
     return {
       totalMs: 0,
       videoMs: 0,
+      musicMs: 0,
       shortsMs: 0,
       browseMs: 0,
       videosCount: 0,
+      musicCount: 0,
       shortsCount: 0,
     };
   }
@@ -105,13 +128,113 @@
     return total;
   }
 
+  function detectMusicForWatchPage() {
+    if (window.location.pathname !== '/watch') {
+      return false;
+    }
+    const videoId = new URLSearchParams(window.location.search).get('v');
+    if (!videoId) {
+      return false;
+    }
+    if (musicVideoCache.get(videoId) === true) {
+      return true;
+    }
+
+    const flexy =
+      document.querySelector('ytd-watch-flexy:not([hidden])') ||
+      document.querySelector('ytd-watch-flexy');
+    if (!flexy) {
+      return false;
+    }
+
+    const flexyVideoId = flexy.getAttribute('video-id');
+    if (flexyVideoId && flexyVideoId !== videoId) {
+      return false;
+    }
+
+    let isMusic = false;
+
+    const ldScripts = flexy.querySelectorAll(
+      'ytd-player-microformat-renderer script[type="application/ld+json"], #microformat script[type="application/ld+json"]'
+    );
+    for (const script of ldScripts) {
+      try {
+        const parsed = JSON.parse(script.textContent || '{}');
+        const entries = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of entries) {
+          if (!item || typeof item !== 'object') {
+            continue;
+          }
+          const ref = String(item.embedUrl || item['@id'] || item.url || '');
+          if (ref && !ref.includes(videoId)) {
+            continue;
+          }
+          if (String(item.genre || '').trim().toLowerCase() === 'music') {
+            isMusic = true;
+            break;
+          }
+        }
+      } catch {
+        // Ignore malformed JSON-LD
+      }
+      if (isMusic) {
+        break;
+      }
+    }
+
+    if (!isMusic) {
+      const artistBadges = flexy.querySelectorAll(
+        '#owner ytd-badge-supported-renderer, ytd-video-owner-renderer ytd-badge-supported-renderer, #owner .badge-style-type-verified-artist'
+      );
+      for (const badge of artistBadges) {
+        const styleType = (badge.getAttribute('badge-style-type') || '').toUpperCase();
+        const label = (
+          badge.getAttribute('aria-label') ||
+          badge.getAttribute('title') ||
+          badge.textContent ||
+          ''
+        ).toLowerCase();
+        const innerTagged = badge.querySelector('[badge-style-type="BADGE_STYLE_TYPE_VERIFIED_ARTIST"], [aria-label*="Official Artist" i]');
+        if (styleType.includes('VERIFIED_ARTIST') || label.includes('official artist') || innerTagged) {
+          isMusic = true;
+          break;
+        }
+      }
+    }
+
+    if (!isMusic) {
+      const descRoot = flexy.querySelector(
+        'ytd-structured-description-content-renderer, #description-inline-expander, #description'
+      );
+      if (descRoot) {
+        if (
+          descRoot.querySelector(
+            'ytd-video-description-music-section-renderer, a[href*="music.youtube.com"], a[href*="UC-9-kyTW8ZkZNDHQJ6FgpwQ"]'
+          )
+        ) {
+          isMusic = true;
+        } else {
+          const descText = descRoot.textContent || '';
+          if (descText.includes('Provided to YouTube by') || descText.includes('Auto-generated by YouTube')) {
+            isMusic = true;
+          }
+        }
+      }
+    }
+
+    if (isMusic) {
+      musicVideoCache.set(videoId, true);
+    }
+    return isMusic;
+  }
+
   function getSurfaceType() {
     const path = window.location.pathname;
     if (path.startsWith('/shorts/')) {
       return 'shorts';
     }
     if (path === '/watch') {
-      return 'video';
+      return detectMusicForWatchPage() ? 'music' : 'video';
     }
     return 'browse';
   }
@@ -183,18 +306,21 @@
   }
 
   function addBucket(target, delta) {
-    target.totalMs += delta.totalMs;
-    target.videoMs += delta.videoMs;
-    target.shortsMs += delta.shortsMs;
-    target.browseMs += delta.browseMs;
-    target.videosCount += delta.videosCount;
-    target.shortsCount += delta.shortsCount;
+    target.totalMs = Math.max(0, (target.totalMs || 0) + (delta.totalMs || 0));
+    target.videoMs = Math.max(0, (target.videoMs || 0) + (delta.videoMs || 0));
+    target.musicMs = Math.max(0, (target.musicMs || 0) + (delta.musicMs || 0));
+    target.shortsMs = Math.max(0, (target.shortsMs || 0) + (delta.shortsMs || 0));
+    target.browseMs = Math.max(0, (target.browseMs || 0) + (delta.browseMs || 0));
+    target.videosCount = Math.max(0, (target.videosCount || 0) + (delta.videosCount || 0));
+    target.musicCount = Math.max(0, (target.musicCount || 0) + (delta.musicCount || 0));
+    target.shortsCount = Math.max(0, (target.shortsCount || 0) + (delta.shortsCount || 0));
   }
 
   function hasPendingDelta() {
     return (
       pendingDelta.totalMs > 0 ||
       pendingDelta.videosCount > 0 ||
+      pendingDelta.musicCount > 0 ||
       pendingDelta.shortsCount > 0
     );
   }
@@ -246,8 +372,90 @@
     lastCountedUrl = key;
     if (key.startsWith('shorts:')) {
       pendingDelta.shortsCount += 1;
+      currentVisit = { key, asMusic: false, recentVideoMs: 0, flushedCount: false };
     } else if (key.startsWith('video:')) {
-      pendingDelta.videosCount += 1;
+      const isMusic = detectMusicForWatchPage();
+      if (isMusic) {
+        pendingDelta.musicCount += 1;
+      } else {
+        pendingDelta.videosCount += 1;
+      }
+      currentVisit = { key, asMusic: isMusic, recentVideoMs: 0, flushedCount: false };
+    }
+  }
+
+  function reclassifyCurrentVisitAsMusicIfNeeded() {
+    const key = getCanonicalMediaKey();
+    if (!key || !key.startsWith('video:') || currentVisit.key !== key || currentVisit.asMusic) {
+      return;
+    }
+    if (!detectMusicForWatchPage()) {
+      return;
+    }
+    currentVisit.asMusic = true;
+    const msToMove = currentVisit.recentVideoMs;
+    currentVisit.recentVideoMs = 0;
+
+    const localMoveMs = Math.min(pendingDelta.videoMs, msToMove);
+    if (localMoveMs > 0) {
+      pendingDelta.videoMs -= localMoveMs;
+      pendingDelta.musicMs += localMoveMs;
+    }
+    let countStillPending = false;
+    if (!currentVisit.flushedCount && pendingDelta.videosCount > 0) {
+      pendingDelta.videosCount -= 1;
+      pendingDelta.musicCount += 1;
+      countStillPending = true;
+    }
+
+    const flushedMoveMs = msToMove - localMoveMs;
+    const flushedMoveCount = countStillPending ? 0 : 1;
+    if (flushedMoveMs <= 0 && flushedMoveCount <= 0) {
+      return;
+    }
+
+    const now = Date.now();
+    const hk = getHourKey(now);
+    const applyAdjustment = (bucket) => {
+      if (!bucket) {
+        return;
+      }
+      const actualMs = Math.min(Number(bucket.videoMs || 0), flushedMoveMs);
+      bucket.videoMs = Math.max(0, Number(bucket.videoMs || 0) - actualMs);
+      bucket.musicMs = Number(bucket.musicMs || 0) + actualMs;
+      const actualCnt = Math.min(Number(bucket.videosCount || 0), flushedMoveCount);
+      bucket.videosCount = Math.max(0, Number(bucket.videosCount || 0) - actualCnt);
+      bucket.musicCount = Number(bucket.musicCount || 0) + actualCnt;
+    };
+
+    if (!chrome.runtime || !chrome.runtime.id) {
+      applyAdjustment(hourlyUsage[hk]);
+      applyAdjustment(currentSession);
+      saveLocalBackup(hourlyUsage, trackingSince, currentSession);
+      renderOverlay();
+      return;
+    }
+
+    try {
+      chrome.storage.local.get([HOURLY_USAGE_KEY, CURRENT_SESSION_KEY], (res) => {
+        if (chrome.runtime.lastError || !res || !chrome.runtime.id) {
+          return;
+        }
+        const hours = res[HOURLY_USAGE_KEY] || {};
+        const sess = res[CURRENT_SESSION_KEY] || null;
+        applyAdjustment(hours[hk]);
+        applyAdjustment(sess);
+        hourlyUsage = hours;
+        currentSession = sess;
+        chrome.storage.local.set({
+          [HOURLY_USAGE_KEY]: hours,
+          ...(sess ? { [CURRENT_SESSION_KEY]: sess } : {}),
+        });
+        saveLocalBackup(hours, trackingSince, sess);
+        renderOverlay();
+      });
+    } catch {
+      // Ignore
     }
   }
 
@@ -353,6 +561,9 @@
       return;
     }
     const deltaToFlush = { ...pendingDelta };
+    if (deltaToFlush.videosCount > 0) {
+      currentVisit.flushedCount = true;
+    }
     pendingDelta = createEmptyBucket();
     lastFlushAt = Date.now();
 
@@ -373,11 +584,12 @@
 
           // Guard against split-screen double counting of wall-clock ms
           const lastGlobal = Number(result[LAST_TICK_AT_KEY] || 0);
-          const maxAllowedMs = lastGlobal > 0 ? Math.max(0, now - lastGlobal + 500) : deltaToFlush.totalMs;
+          const maxAllowedMs = lastGlobal > 0 ? Math.max(0, now - lastGlobal + 1000) : deltaToFlush.totalMs;
           if (deltaToFlush.totalMs > maxAllowedMs && maxAllowedMs >= 0) {
             const ratio = deltaToFlush.totalMs > 0 ? maxAllowedMs / deltaToFlush.totalMs : 1;
             deltaToFlush.totalMs = Math.round(deltaToFlush.totalMs * ratio);
             deltaToFlush.videoMs = Math.round(deltaToFlush.videoMs * ratio);
+            deltaToFlush.musicMs = Math.round(deltaToFlush.musicMs * ratio);
             deltaToFlush.shortsMs = Math.round(deltaToFlush.shortsMs * ratio);
             deltaToFlush.browseMs = Math.round(deltaToFlush.browseMs * ratio);
           }
@@ -439,6 +651,18 @@
     }
   }
 
+  function pickRandomBreakTask() {
+    if (BREAK_TASKS.length === 0) {
+      return '';
+    }
+    let idx = Math.floor(Math.random() * BREAK_TASKS.length);
+    if (BREAK_TASKS.length > 1 && idx === lastBreakTaskIdx) {
+      idx = (idx + 1 + Math.floor(Math.random() * (BREAK_TASKS.length - 1))) % BREAK_TASKS.length;
+    }
+    lastBreakTaskIdx = idx;
+    return BREAK_TASKS[idx];
+  }
+
   function triggerBreakModal(elapsedMs) {
     isBreakModalOpen = true;
     pausedVideosByReminder = [];
@@ -461,6 +685,10 @@
           <div class="yt-assist-break-icon" aria-hidden="true">☕</div>
           <h2 id="yt-assist-break-title" class="yt-assist-break-title">Time for a break</h2>
           <p id="yt-assist-break-msg" class="yt-assist-break-msg"></p>
+          <div class="yt-assist-break-task">
+            <span class="yt-assist-break-task-label">Quick movement task</span>
+            <span id="yt-assist-break-task-text"></span>
+          </div>
           <button type="button" id="yt-assist-break-ok" class="yt-assist-break-ok">OK</button>
         </div>
       `;
@@ -468,7 +696,11 @@
     }
 
     modal.querySelector('#yt-assist-break-msg').textContent =
-      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Take a quick break, then click OK to resume.`;
+      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Step away briefly, then click OK to resume.`;
+    const taskEl = modal.querySelector('#yt-assist-break-task-text');
+    if (taskEl) {
+      taskEl.textContent = pickRandomBreakTask();
+    }
 
     const host = document.fullscreenElement || document.body;
     if (host && modal.parentElement !== host) {
@@ -528,6 +760,7 @@
             <div class="yt-assist-col-title">Current Session</div>
             <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-sess-total">0s</strong></div>
             <div class="yt-assist-stat"><span>Videos</span><strong id="yt-a-sess-video">0s</strong></div>
+            <div class="yt-assist-stat"><span>Music</span><strong id="yt-a-sess-music">0s</strong></div>
             <div class="yt-assist-stat"><span>Shorts</span><strong id="yt-a-sess-shorts">0s</strong></div>
             <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-sess-browse">0s</strong></div>
           </div>
@@ -535,6 +768,7 @@
             <div class="yt-assist-col-title">Today</div>
             <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-day-total">0s</strong></div>
             <div class="yt-assist-stat"><span>Videos</span><strong id="yt-a-day-video">0s</strong></div>
+            <div class="yt-assist-stat"><span>Music</span><strong id="yt-a-day-music">0s</strong></div>
             <div class="yt-assist-stat"><span>Shorts</span><strong id="yt-a-day-shorts">0s</strong></div>
             <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-day-browse">0s</strong></div>
           </div>
@@ -546,6 +780,11 @@
           </div>
           <div class="yt-assist-chart" id="yt-a-chart-bars"></div>
           <div class="yt-assist-chart-axis" id="yt-a-chart-axis"></div>
+          <div class="yt-assist-chart-legend" aria-hidden="true">
+            <span class="yt-assist-legend-item"><i class="yt-assist-legend-dot video"></i>Videos</span>
+            <span class="yt-assist-legend-item"><i class="yt-assist-legend-dot music"></i>Music</span>
+            <span class="yt-assist-legend-item"><i class="yt-assist-legend-dot shorts"></i>Shorts</span>
+          </div>
         </div>
         <div class="yt-assist-trends">
           <span>Yesterday: <strong id="yt-a-yesterday">0s</strong></span>
@@ -589,9 +828,12 @@
         bar.className = 'yt-assist-bar';
         const shortsSeg = document.createElement('div');
         shortsSeg.className = 'yt-assist-bar-shorts';
+        const musicSeg = document.createElement('div');
+        musicSeg.className = 'yt-assist-bar-music';
         const videoSeg = document.createElement('div');
         videoSeg.className = 'yt-assist-bar-video';
         bar.appendChild(shortsSeg);
+        bar.appendChild(musicSeg);
         bar.appendChild(videoSeg);
         barsEl.appendChild(bar);
       }
@@ -603,12 +845,15 @@
       const item = series[i];
       const bar = barNodes[i];
       const totalPct = item.totalMs > 0 ? Math.max(8, Math.round((item.totalMs / scaleMax) * 100)) : 4;
-      const shortsPct = item.totalMs > 0 ? Math.round((item.shortsMs / item.totalMs) * 100) : 0;
+      const shortsPct = item.totalMs > 0 ? Math.round(((item.shortsMs || 0) / item.totalMs) * 100) : 0;
+      const musicPct = item.totalMs > 0 ? Math.round(((item.musicMs || 0) / item.totalMs) * 100) : 0;
+      const videoPct = Math.max(0, 100 - shortsPct - musicPct);
       bar.style.height = `${totalPct}%`;
       bar.classList.toggle('empty', item.totalMs === 0);
-      bar.firstElementChild.style.height = `${shortsPct}%`;
-      bar.lastElementChild.style.height = `${100 - shortsPct}%`;
-      bar.title = `${formatHourLabel(item.hour)}: ${formatShortDuration(item.totalMs)} (Videos ${formatShortDuration(item.videoMs)} · Shorts ${formatShortDuration(item.shortsMs)})`;
+      bar.children[0].style.height = `${shortsPct}%`;
+      bar.children[1].style.height = `${musicPct}%`;
+      bar.children[2].style.height = `${videoPct}%`;
+      bar.title = `${formatHourLabel(item.hour)}: ${formatShortDuration(item.totalMs)} (Videos ${formatShortDuration(item.videoMs)} · Music ${formatShortDuration(item.musicMs || 0)} · Shorts ${formatShortDuration(item.shortsMs)})`;
     }
 
     axisEl.innerHTML = `
@@ -852,13 +1097,11 @@
     const series = getDisplayTodaySeries();
     const today = sumDaySeries(series);
     const session = getDisplaySessionStats();
-    const surface = getSurfaceType();
 
-    const isShorts = surface === 'shorts';
-    const heroCount = isShorts ? today.shortsCount : today.videosCount + today.shortsCount;
+    const heroCount = today.videosCount + today.musicCount + today.shortsCount;
     const countWrap = pill.querySelector('#yt-a-hero-count-wrap');
     if (countWrap) {
-      countWrap.title = isShorts ? 'Shorts watched today' : 'Videos & Shorts watched today';
+      countWrap.title = 'Videos, Music & Shorts watched today';
     }
 
     pill.querySelector('#yt-a-hero-count').textContent = String(heroCount);
@@ -882,11 +1125,13 @@
 
     pop.querySelector('#yt-a-sess-total').textContent = formatDuration(session.totalMs);
     pop.querySelector('#yt-a-sess-video').textContent = `${formatDuration(session.videoMs)} (${session.videosCount})`;
+    pop.querySelector('#yt-a-sess-music').textContent = `${formatDuration(session.musicMs)} (${session.musicCount})`;
     pop.querySelector('#yt-a-sess-shorts').textContent = `${formatDuration(session.shortsMs)} (${session.shortsCount})`;
     pop.querySelector('#yt-a-sess-browse').textContent = formatDuration(session.browseMs);
 
     pop.querySelector('#yt-a-day-total').textContent = formatDuration(today.totalMs);
     pop.querySelector('#yt-a-day-video').textContent = `${formatDuration(today.videoMs)} (${today.videosCount})`;
+    pop.querySelector('#yt-a-day-music').textContent = `${formatDuration(today.musicMs)} (${today.musicCount})`;
     pop.querySelector('#yt-a-day-shorts').textContent = `${formatDuration(today.shortsMs)} (${today.shortsCount})`;
     pop.querySelector('#yt-a-day-browse').textContent = formatDuration(today.browseMs);
 
@@ -911,6 +1156,96 @@
     lastInteractionAt = Date.now();
   }
 
+  function readTabRegistry() {
+    try {
+      const raw = localStorage.getItem(TAB_REGISTRY_KEY);
+      if (!raw) {
+        return {};
+      }
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeTabRegistry(registry) {
+    try {
+      localStorage.setItem(TAB_REGISTRY_KEY, JSON.stringify(registry));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function removeTabFromRegistry() {
+    try {
+      const registry = readTabRegistry();
+      if (Object.prototype.hasOwnProperty.call(registry, TAB_ID)) {
+        delete registry[TAB_ID];
+        writeTabRegistry(registry);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  function isBetterLeader(a, b) {
+    if (Boolean(a.isPlaying) !== Boolean(b.isPlaying)) {
+      return Boolean(a.isPlaying);
+    }
+    if (Boolean(a.isVisible) !== Boolean(b.isVisible)) {
+      return Boolean(a.isVisible);
+    }
+    if (Boolean(a.hasFocus) !== Boolean(b.hasFocus)) {
+      return Boolean(a.hasFocus);
+    }
+    const aActive = Number(a.lastInteractionAt || 0);
+    const bActive = Number(b.lastInteractionAt || 0);
+    if (aActive !== bActive) {
+      return aActive > bActive;
+    }
+    return String(a.tabId) < String(b.tabId);
+  }
+
+  function electActiveTab(now, isEligible, isPlaying, isVisible, hasFocus) {
+    try {
+      const registry = readTabRegistry();
+      for (const [id, entry] of Object.entries(registry)) {
+        if (!entry || now - Number(entry.updatedAt || 0) > TAB_TTL_MS) {
+          delete registry[id];
+        }
+      }
+
+      if (!isEligible) {
+        if (Object.prototype.hasOwnProperty.call(registry, TAB_ID)) {
+          delete registry[TAB_ID];
+          writeTabRegistry(registry);
+        }
+        return false;
+      }
+
+      registry[TAB_ID] = {
+        tabId: TAB_ID,
+        isPlaying,
+        isVisible,
+        hasFocus,
+        lastInteractionAt,
+        updatedAt: now,
+      };
+      writeTabRegistry(registry);
+
+      let winner = null;
+      for (const entry of Object.values(registry)) {
+        if (!winner || isBetterLeader(entry, winner)) {
+          winner = entry;
+        }
+      }
+      return Boolean(winner && winner.tabId === TAB_ID);
+    } catch {
+      return isEligible;
+    }
+  }
+
   function startTracking() {
     recordMediaVisitIfNew();
     renderOverlay();
@@ -933,24 +1268,59 @@
       }
       const now = Date.now();
       const isVisible = document.visibilityState === 'visible';
+      const hasFocus = document.hasFocus();
       const isPlaying = isAnyVideoPlaying();
       const isRecentlyActive = now - lastInteractionAt < IDLE_STOP_MS;
+      const isEligible = isPlaying || (isVisible && isRecentlyActive);
 
-      if (isVisible && (isPlaying || isRecentlyActive)) {
+      const isLeader = electActiveTab(now, isEligible, isPlaying, isVisible, hasFocus);
+
+      if (isLeader) {
         recordMediaVisitIfNew();
+        reclassifyCurrentVisitAsMusicIfNeeded();
         const surface = getSurfaceType();
+
+        if (surface === 'video' || surface === 'music') {
+          if (isPlaying) {
+            videoPausedAt = 0;
+          } else if (videoPausedAt === 0) {
+            videoPausedAt = now;
+          }
+        } else {
+          videoPausedAt = 0;
+        }
+
+        const effectiveSurface =
+          (surface === 'video' || surface === 'music') &&
+          !isPlaying &&
+          videoPausedAt > 0 &&
+          now - videoPausedAt >= PAUSED_TO_BROWSE_MS
+            ? 'browse'
+            : surface;
+
         pendingDelta.totalMs += TICK_INTERVAL_MS;
-        if (surface === 'shorts') {
+        if (effectiveSurface === 'shorts') {
           pendingDelta.shortsMs += TICK_INTERVAL_MS;
-        } else if (surface === 'video') {
+        } else if (effectiveSurface === 'music') {
+          pendingDelta.musicMs += TICK_INTERVAL_MS;
+        } else if (effectiveSurface === 'video') {
           pendingDelta.videoMs += TICK_INTERVAL_MS;
+          if (currentVisit.key === getCanonicalMediaKey() && !currentVisit.asMusic) {
+            currentVisit.recentVideoMs += TICK_INTERVAL_MS;
+          }
         } else {
           pendingDelta.browseMs += TICK_INTERVAL_MS;
         }
         checkBreakReminder();
         renderOverlay();
-      } else if (hasPendingDelta()) {
-        flushUsage();
+      } else {
+        if (hasPendingDelta()) {
+          flushUsage();
+        }
+        if (isVisible) {
+          reclassifyCurrentVisitAsMusicIfNeeded();
+          renderOverlay();
+        }
       }
       if (Date.now() - lastFlushAt >= FLUSH_INTERVAL_MS) {
         flushUsage();
@@ -974,12 +1344,20 @@
     });
 
     window.addEventListener('pagehide', () => {
+      removeTabFromRegistry();
       flushToLocalBackupSync();
       flushUsage();
     });
+    window.addEventListener('beforeunload', removeTabFromRegistry);
     window.addEventListener('yt-navigate-finish', () => {
+      videoPausedAt = 0;
       markUserActive();
       recordMediaVisitIfNew();
+      reclassifyCurrentVisitAsMusicIfNeeded();
+      renderOverlay();
+    });
+    window.addEventListener('yt-page-data-updated', () => {
+      reclassifyCurrentVisitAsMusicIfNeeded();
       renderOverlay();
     });
 
@@ -1099,14 +1477,18 @@
                   const next = {
                     totalMs: Math.max(Number(prev.totalMs || 0), Number(b.totalMs || 0)),
                     videoMs: Math.max(Number(prev.videoMs || 0), Number(b.videoMs || 0)),
+                    musicMs: Math.max(Number(prev.musicMs || 0), Number(b.musicMs || 0)),
                     shortsMs: Math.max(Number(prev.shortsMs || 0), Number(b.shortsMs || 0)),
                     browseMs: Math.max(Number(prev.browseMs || 0), Number(b.browseMs || 0)),
                     videosCount: Math.max(Number(prev.videosCount || 0), Number(b.videosCount || 0)),
+                    musicCount: Math.max(Number(prev.musicCount || 0), Number(b.musicCount || 0)),
                     shortsCount: Math.max(Number(prev.shortsCount || 0), Number(b.shortsCount || 0)),
                   };
                   if (
                     next.totalMs !== prev.totalMs ||
+                    next.musicMs !== (prev.musicMs || 0) ||
                     next.videosCount !== prev.videosCount ||
+                    next.musicCount !== (prev.musicCount || 0) ||
                     next.shortsCount !== prev.shortsCount
                   ) {
                     hourlyUsage[hk] = next;
@@ -1158,8 +1540,22 @@
                   if (changes[TRACKING_SINCE_KEY] && changes[TRACKING_SINCE_KEY].newValue) {
                     trackingSince = changes[TRACKING_SINCE_KEY].newValue;
                   }
+                  if (changes[CURRENT_SESSION_KEY]) {
+                    currentSession = changes[CURRENT_SESSION_KEY].newValue || null;
+                  }
+                  if (changes[BREAK_STATE_KEY] && changes[BREAK_STATE_KEY].newValue) {
+                    breakState = changes[BREAK_STATE_KEY].newValue;
+                  }
                   saveLocalBackup(hourlyUsage, trackingSince, currentSession);
                   renderOverlay();
+                } else {
+                  if (changes[CURRENT_SESSION_KEY]) {
+                    currentSession = changes[CURRENT_SESSION_KEY].newValue || null;
+                    renderOverlay();
+                  }
+                  if (changes[BREAK_STATE_KEY] && changes[BREAK_STATE_KEY].newValue) {
+                    breakState = changes[BREAK_STATE_KEY].newValue;
+                  }
                 }
                 if (changes[DAY_START_HOUR_KEY]) {
                   dayStartHour = Number(changes[DAY_START_HOUR_KEY].newValue ?? 9);

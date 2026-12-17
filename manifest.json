@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "2.1.1",
-  "description": "Enhances YouTube's sidebar (Suggestions, Comments, Ask AI) and provides a clean local-only YouTube & Shorts time-tracking overlay.",
+  "version": "2.2.0",
+  "description": "Enhances YouTube's sidebar (Suggestions, Comments, Ask AI, Fundraiser) and provides a clean local-only YouTube, Music & Shorts usage tracker.",
   "permissions": [
     "storage",
     "activeTab"
