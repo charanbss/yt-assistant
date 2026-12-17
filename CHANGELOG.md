@@ -6,8 +6,8 @@ All notable changes to **YT Assistant** are documented in this file.
 
 ### Added & Improved
 - **Separate Music Video Tracking (`youtube.com`)**:
-  - Automatically identifies music videos locally on `www.youtube.com` (via JSON-LD microformat `genre: "Music"`, Official Artist Channel badges, and music attribution/YouTube Music description cards—with `music.youtube.com` out of scope) and times them separately as **Music** (`musicMs` / `musicCount`), alongside **Videos**, **Shorts**, and **Browsing**.
-  - Added a **Music** circular hero ring in the popup, **Music** rows in the stats popover, a 3-color stacked 24-hour activity chart (**Videos**, **Music**, **Shorts**) with legend, and `schemaVersion: 3` Export/Import support (backward-compatible with older backups).
+  - Automatically identifies music videos locally on `www.youtube.com` via live YouTube player metadata (`playerMicroformatRenderer.category === "Music"`, `videoDetails.musicVideoType`, `" - Topic"` channels), Official Artist Channel badges, and music description cards—with `music.youtube.com` out of scope—and times them separately as **Music** (`musicMs` / `musicCount`), alongside **Videos**, **Shorts**, and **Browsing**.
+  - Added a **Music** circular hero ring in the popup, color-coded **Music** rows and an active **Music** badge in the hero-pill stats popover, a 3-color stacked 24-hour activity chart (**Videos**, **Music**, **Shorts**) with legend, and `schemaVersion: 3` Export/Import support (backward-compatible with older backups).
   - Updated the hero pill count metric to always display today's combined **Videos + Music + Shorts** count across all surfaces.
 - **Random Movement Tasks on Break Reminders**:
   - Break reminder dialogs now include a randomly selected physical movement task from a preloaded set of 10 quick activities to get you up and moving before clicking **OK** to resume playback.

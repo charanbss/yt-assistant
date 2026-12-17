@@ -61,6 +61,7 @@
   let lastCountedUrl = '';
   let currentVisit = { key: '', asMusic: false, recentVideoMs: 0, flushedCount: false };
   const musicVideoCache = new Map();
+  let storageOpQueue = Promise.resolve();
   let tickTimer = null;
   let pausedVideosByReminder = [];
   let isBreakModalOpen = false;
@@ -128,6 +129,22 @@
     return total;
   }
 
+  function enqueueStorageOp(taskFn) {
+    storageOpQueue = storageOpQueue
+      .then(
+        () =>
+          new Promise((resolve) => {
+            try {
+              taskFn(resolve);
+            } catch {
+              resolve();
+            }
+          })
+      )
+      .catch(() => {});
+    return storageOpQueue;
+  }
+
   function detectMusicForWatchPage() {
     if (window.location.pathname !== '/watch') {
       return false;
@@ -137,6 +154,18 @@
       return false;
     }
     if (musicVideoCache.get(videoId) === true) {
+      return true;
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('yt-assist-probe-music'));
+    } catch {
+      // Ignore
+    }
+
+    const rootDataset = document.documentElement ? document.documentElement.dataset : null;
+    if (rootDataset && rootDataset.ytAssistVideoId === videoId && rootDataset.ytAssistIsMusic === '1') {
+      musicVideoCache.set(videoId, true);
       return true;
     }
 
@@ -154,48 +183,70 @@
 
     let isMusic = false;
 
-    const ldScripts = flexy.querySelectorAll(
-      'ytd-player-microformat-renderer script[type="application/ld+json"], #microformat script[type="application/ld+json"]'
-    );
-    for (const script of ldScripts) {
-      try {
-        const parsed = JSON.parse(script.textContent || '{}');
-        const entries = Array.isArray(parsed) ? parsed : [parsed];
-        for (const item of entries) {
-          if (!item || typeof item !== 'object') {
-            continue;
-          }
-          const ref = String(item.embedUrl || item['@id'] || item.url || '');
-          if (ref && !ref.includes(videoId)) {
-            continue;
-          }
-          if (String(item.genre || '').trim().toLowerCase() === 'music') {
-            isMusic = true;
-            break;
-          }
-        }
-      } catch {
-        // Ignore malformed JSON-LD
+    const genreMeta = flexy.querySelector('meta[itemprop="genre"]');
+    if (genreMeta) {
+      const metaVideoId = flexy.querySelector('meta[itemprop="identifier"]')?.getAttribute('content') || '';
+      const metaUrl = flexy.querySelector('link[itemprop="url"]')?.getAttribute('href') || '';
+      const matchesVideo =
+        (!metaVideoId || metaVideoId === videoId) &&
+        (!metaUrl || metaUrl.includes(videoId));
+      if (matchesVideo && String(genreMeta.getAttribute('content') || '').trim().toLowerCase() === 'music') {
+        isMusic = true;
       }
-      if (isMusic) {
-        break;
+    }
+
+    if (!isMusic) {
+      const ldScripts = flexy.querySelectorAll(
+        'ytd-player-microformat-renderer script[type="application/ld+json"], #microformat script[type="application/ld+json"]'
+      );
+      for (const script of ldScripts) {
+        try {
+          const parsed = JSON.parse(script.textContent || '{}');
+          const entries = Array.isArray(parsed) ? parsed : [parsed];
+          for (const item of entries) {
+            if (!item || typeof item !== 'object') {
+              continue;
+            }
+            const ref = String(item.embedUrl || item['@id'] || item.url || '');
+            if (ref && !ref.includes(videoId)) {
+              continue;
+            }
+            if (String(item.genre || '').trim().toLowerCase() === 'music') {
+              isMusic = true;
+              break;
+            }
+          }
+        } catch {
+          // Ignore malformed JSON-LD
+        }
+        if (isMusic) {
+          break;
+        }
       }
     }
 
     if (!isMusic) {
       const artistBadges = flexy.querySelectorAll(
-        '#owner ytd-badge-supported-renderer, ytd-video-owner-renderer ytd-badge-supported-renderer, #owner .badge-style-type-verified-artist'
+        '#owner ytd-badge-supported-renderer, ytd-video-owner-renderer ytd-badge-supported-renderer, #owner .badge-style-type-verified-artist, ytd-video-owner-renderer .badge-style-type-verified-artist'
       );
       for (const badge of artistBadges) {
         const styleType = (badge.getAttribute('badge-style-type') || '').toUpperCase();
+        const tooltipText = (badge.querySelector('tp-yt-paper-tooltip')?.textContent || '').toLowerCase();
         const label = (
           badge.getAttribute('aria-label') ||
           badge.getAttribute('title') ||
           badge.textContent ||
           ''
         ).toLowerCase();
-        const innerTagged = badge.querySelector('[badge-style-type="BADGE_STYLE_TYPE_VERIFIED_ARTIST"], [aria-label*="Official Artist" i]');
-        if (styleType.includes('VERIFIED_ARTIST') || label.includes('official artist') || innerTagged) {
+        const innerTagged = badge.querySelector(
+          '[badge-style-type="BADGE_STYLE_TYPE_VERIFIED_ARTIST"], [aria-label*="Official Artist" i]'
+        );
+        if (
+          styleType.includes('VERIFIED_ARTIST') ||
+          label.includes('official artist') ||
+          tooltipText.includes('official artist') ||
+          innerTagged
+        ) {
           isMusic = true;
           break;
         }
@@ -436,27 +487,35 @@
       return;
     }
 
-    try {
-      chrome.storage.local.get([HOURLY_USAGE_KEY, CURRENT_SESSION_KEY], (res) => {
-        if (chrome.runtime.lastError || !res || !chrome.runtime.id) {
-          return;
-        }
-        const hours = res[HOURLY_USAGE_KEY] || {};
-        const sess = res[CURRENT_SESSION_KEY] || null;
-        applyAdjustment(hours[hk]);
-        applyAdjustment(sess);
-        hourlyUsage = hours;
-        currentSession = sess;
-        chrome.storage.local.set({
-          [HOURLY_USAGE_KEY]: hours,
-          ...(sess ? { [CURRENT_SESSION_KEY]: sess } : {}),
+    enqueueStorageOp((done) => {
+      try {
+        chrome.storage.local.get([HOURLY_USAGE_KEY, CURRENT_SESSION_KEY], (res) => {
+          if (chrome.runtime.lastError || !res || !chrome.runtime.id) {
+            done();
+            return;
+          }
+          const hours = res[HOURLY_USAGE_KEY] || {};
+          const sess = res[CURRENT_SESSION_KEY] || null;
+          applyAdjustment(hours[hk]);
+          applyAdjustment(sess);
+          hourlyUsage = hours;
+          currentSession = sess;
+          chrome.storage.local.set(
+            {
+              [HOURLY_USAGE_KEY]: hours,
+              ...(sess ? { [CURRENT_SESSION_KEY]: sess } : {}),
+            },
+            () => {
+              saveLocalBackup(hours, trackingSince, sess);
+              renderOverlay();
+              done();
+            }
+          );
         });
-        saveLocalBackup(hours, trackingSince, sess);
-        renderOverlay();
-      });
-    } catch {
-      // Ignore
-    }
+      } catch {
+        done();
+      }
+    });
   }
 
   function saveLocalBackup(hours, since, session) {
@@ -567,74 +626,82 @@
     pendingDelta = createEmptyBucket();
     lastFlushAt = Date.now();
 
-    try {
-      chrome.storage.local.get(
-        [HOURLY_USAGE_KEY, CURRENT_SESSION_KEY, TRACKING_SINCE_KEY, BREAK_STATE_KEY, LAST_TICK_AT_KEY],
-        (result) => {
-          if (chrome.runtime.lastError || !result || !chrome.runtime.id) {
-            return;
+    enqueueStorageOp((done) => {
+      try {
+        chrome.storage.local.get(
+          [HOURLY_USAGE_KEY, CURRENT_SESSION_KEY, TRACKING_SINCE_KEY, BREAK_STATE_KEY, LAST_TICK_AT_KEY],
+          (result) => {
+            if (chrome.runtime.lastError || !result || !chrome.runtime.id) {
+              done();
+              return;
+            }
+            const now = Date.now();
+            const hours = result[HOURLY_USAGE_KEY] || {};
+            const hourKey = getHourKey(now);
+
+            if (!hours[hourKey]) {
+              hours[hourKey] = createEmptyBucket();
+            }
+
+            // Guard against split-screen double counting of wall-clock ms
+            const lastGlobal = Number(result[LAST_TICK_AT_KEY] || 0);
+            const maxAllowedMs = lastGlobal > 0 ? Math.max(0, now - lastGlobal + 1000) : deltaToFlush.totalMs;
+            if (deltaToFlush.totalMs > maxAllowedMs && maxAllowedMs >= 0) {
+              const ratio = deltaToFlush.totalMs > 0 ? maxAllowedMs / deltaToFlush.totalMs : 1;
+              deltaToFlush.totalMs = Math.round(deltaToFlush.totalMs * ratio);
+              deltaToFlush.videoMs = Math.round(deltaToFlush.videoMs * ratio);
+              deltaToFlush.musicMs = Math.round(deltaToFlush.musicMs * ratio);
+              deltaToFlush.shortsMs = Math.round(deltaToFlush.shortsMs * ratio);
+              deltaToFlush.browseMs = Math.round(deltaToFlush.browseMs * ratio);
+            }
+
+            addBucket(hours[hourKey], deltaToFlush);
+
+            let session = result[CURRENT_SESSION_KEY];
+            if (!session || now - session.lastActiveAt > SESSION_GAP_MS) {
+              session = {
+                ...createEmptyBucket(),
+                startedAt: now,
+                lastActiveAt: now,
+              };
+            }
+            addBucket(session, deltaToFlush);
+            session.lastActiveAt = now;
+
+            let nextBreak = result[BREAK_STATE_KEY];
+            if (!nextBreak || now - nextBreak.lastTickAt > SESSION_GAP_MS) {
+              nextBreak = { elapsedMs: 0, lastTickAt: now };
+            }
+            nextBreak.elapsedMs += deltaToFlush.totalMs;
+            nextBreak.lastTickAt = now;
+
+            const since = result[TRACKING_SINCE_KEY] || getYouTubeDayKey(now, dayStartHour);
+
+            hourlyUsage = hours;
+            currentSession = session;
+            breakState = nextBreak;
+            trackingSince = since;
+
+            chrome.storage.local.set(
+              {
+                [HOURLY_USAGE_KEY]: hours,
+                [CURRENT_SESSION_KEY]: session,
+                [BREAK_STATE_KEY]: nextBreak,
+                [TRACKING_SINCE_KEY]: since,
+                [LAST_TICK_AT_KEY]: now,
+              },
+              () => {
+                saveLocalBackup(hours, since, session);
+                renderOverlay();
+                done();
+              }
+            );
           }
-          const now = Date.now();
-          const hours = result[HOURLY_USAGE_KEY] || {};
-          const hourKey = getHourKey(now);
-
-          if (!hours[hourKey]) {
-            hours[hourKey] = createEmptyBucket();
-          }
-
-          // Guard against split-screen double counting of wall-clock ms
-          const lastGlobal = Number(result[LAST_TICK_AT_KEY] || 0);
-          const maxAllowedMs = lastGlobal > 0 ? Math.max(0, now - lastGlobal + 1000) : deltaToFlush.totalMs;
-          if (deltaToFlush.totalMs > maxAllowedMs && maxAllowedMs >= 0) {
-            const ratio = deltaToFlush.totalMs > 0 ? maxAllowedMs / deltaToFlush.totalMs : 1;
-            deltaToFlush.totalMs = Math.round(deltaToFlush.totalMs * ratio);
-            deltaToFlush.videoMs = Math.round(deltaToFlush.videoMs * ratio);
-            deltaToFlush.musicMs = Math.round(deltaToFlush.musicMs * ratio);
-            deltaToFlush.shortsMs = Math.round(deltaToFlush.shortsMs * ratio);
-            deltaToFlush.browseMs = Math.round(deltaToFlush.browseMs * ratio);
-          }
-
-          addBucket(hours[hourKey], deltaToFlush);
-
-          let session = result[CURRENT_SESSION_KEY];
-          if (!session || now - session.lastActiveAt > SESSION_GAP_MS) {
-            session = {
-              ...createEmptyBucket(),
-              startedAt: now,
-              lastActiveAt: now,
-            };
-          }
-          addBucket(session, deltaToFlush);
-          session.lastActiveAt = now;
-
-          let nextBreak = result[BREAK_STATE_KEY];
-          if (!nextBreak || now - nextBreak.lastTickAt > SESSION_GAP_MS) {
-            nextBreak = { elapsedMs: 0, lastTickAt: now };
-          }
-          nextBreak.elapsedMs += deltaToFlush.totalMs;
-          nextBreak.lastTickAt = now;
-
-          const since = result[TRACKING_SINCE_KEY] || getYouTubeDayKey(now, dayStartHour);
-
-          hourlyUsage = hours;
-          currentSession = session;
-          breakState = nextBreak;
-          trackingSince = since;
-
-          chrome.storage.local.set({
-            [HOURLY_USAGE_KEY]: hours,
-            [CURRENT_SESSION_KEY]: session,
-            [BREAK_STATE_KEY]: nextBreak,
-            [TRACKING_SINCE_KEY]: since,
-            [LAST_TICK_AT_KEY]: now,
-          });
-          saveLocalBackup(hours, since, session);
-          renderOverlay();
-        }
-      );
-    } catch {
-      // Ignore if extension context invalidated
-    }
+        );
+      } catch {
+        done();
+      }
+    });
   }
 
   function checkBreakReminder() {
@@ -743,6 +810,10 @@
 
   function ensurePopover() {
     let pop = document.getElementById(POPOVER_ID);
+    if (pop && (!pop.querySelector('#yt-a-sess-music') || !pop.querySelector('#yt-a-surface-badge'))) {
+      pop.remove();
+      pop = null;
+    }
     if (!pop) {
       pop = document.createElement('div');
       pop.id = POPOVER_ID;
@@ -752,6 +823,7 @@
           <div class="yt-assist-pop-title-row">
             <span class="yt-assist-pop-title">YT Assistant</span>
             <span class="yt-assist-pop-badge" id="yt-assist-day-label">From 9:00 AM</span>
+            <span class="yt-assist-pop-badge" id="yt-a-surface-badge" hidden>Music</span>
           </div>
           <button type="button" class="yt-assist-pop-close" id="yt-assist-pop-close" aria-label="Close">✕</button>
         </div>
@@ -759,17 +831,17 @@
           <div class="yt-assist-col">
             <div class="yt-assist-col-title">Current Session</div>
             <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-sess-total">0s</strong></div>
-            <div class="yt-assist-stat"><span>Videos</span><strong id="yt-a-sess-video">0s</strong></div>
-            <div class="yt-assist-stat"><span>Music</span><strong id="yt-a-sess-music">0s</strong></div>
-            <div class="yt-assist-stat"><span>Shorts</span><strong id="yt-a-sess-shorts">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot video"></i>Videos</span><strong id="yt-a-sess-video">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot music"></i>Music</span><strong id="yt-a-sess-music">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot shorts"></i>Shorts</span><strong id="yt-a-sess-shorts">0s</strong></div>
             <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-sess-browse">0s</strong></div>
           </div>
           <div class="yt-assist-col">
             <div class="yt-assist-col-title">Today</div>
             <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-day-total">0s</strong></div>
-            <div class="yt-assist-stat"><span>Videos</span><strong id="yt-a-day-video">0s</strong></div>
-            <div class="yt-assist-stat"><span>Music</span><strong id="yt-a-day-music">0s</strong></div>
-            <div class="yt-assist-stat"><span>Shorts</span><strong id="yt-a-day-shorts">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot video"></i>Videos</span><strong id="yt-a-day-video">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot music"></i>Music</span><strong id="yt-a-day-music">0s</strong></div>
+            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot shorts"></i>Shorts</span><strong id="yt-a-day-shorts">0s</strong></div>
             <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-day-browse">0s</strong></div>
           </div>
         </div>
@@ -1122,6 +1194,17 @@
 
     const trends = getTrendStats(today.totalMs);
     pop.querySelector('#yt-assist-day-label').textContent = `From ${formatHourLabel(dayStartHour)}`;
+    const surfaceBadge = pop.querySelector('#yt-a-surface-badge');
+    if (surfaceBadge) {
+      const currentSurface = getSurfaceType();
+      if (currentSurface === 'music') {
+        surfaceBadge.textContent = 'Music';
+        surfaceBadge.className = 'yt-assist-pop-badge music';
+        surfaceBadge.hidden = false;
+      } else {
+        surfaceBadge.hidden = true;
+      }
+    }
 
     pop.querySelector('#yt-a-sess-total').textContent = formatDuration(session.totalMs);
     pop.querySelector('#yt-a-sess-video').textContent = `${formatDuration(session.videoMs)} (${session.videosCount})`;
@@ -1357,6 +1440,10 @@
       renderOverlay();
     });
     window.addEventListener('yt-page-data-updated', () => {
+      reclassifyCurrentVisitAsMusicIfNeeded();
+      renderOverlay();
+    });
+    window.addEventListener('yt-player-updated', () => {
       reclassifyCurrentVisitAsMusicIfNeeded();
       renderOverlay();
     });

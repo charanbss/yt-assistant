@@ -465,6 +465,16 @@ html[dark] .yt-assist-pop-badge {
   color: #bbbbbb;
 }
 
+.yt-assist-pop-badge.music {
+  background: rgba(62, 166, 255, 0.16);
+  color: #0a66c2;
+}
+
+html[dark] .yt-assist-pop-badge.music {
+  background: rgba(62, 166, 255, 0.18);
+  color: #6cc2ff;
+}
+
 .yt-assist-pop-close {
   appearance: none;
   border: none;
@@ -522,6 +532,12 @@ html[dark] .yt-assist-col-title {
 
 .yt-assist-stat span {
   color: var(--yt-spec-text-secondary, #606060);
+}
+
+.yt-assist-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 html[dark] .yt-assist-stat span {
