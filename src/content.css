@@ -40,18 +40,13 @@ html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fulls
   box-sizing: border-box;
 }
 
-html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #yt-cs-control-bar {
-  order: -10;
-  flex-shrink: 0;
-}
-
 html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #yt-cs-fundraiser-bar {
-  order: -8;
+  order: -20;
   flex-shrink: 0;
 }
 
 html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > .yt-cs-fundraiser-shelf {
-  order: -6;
+  order: -18;
   flex-shrink: 0;
   max-height: 240px;
   overflow-y: auto;
@@ -60,6 +55,11 @@ html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fulls
 
 html[data-yt-cs-mode] ytd-watch-flexy:not([hidden]) #secondary .yt-cs-fundraiser-shelf.yt-cs-fundraiser-collapsed {
   display: none !important;
+}
+
+html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #yt-cs-control-bar {
+  order: -10;
+  flex-shrink: 0;
 }
 
 html[data-yt-cs-mode] ytd-watch-flexy[is-two-columns_]:not([theater]):not([fullscreen]):not([hidden]) #secondary > #secondary-inner {

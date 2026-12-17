@@ -190,7 +190,7 @@
       }
     }
 
-    if (bar.parentElement !== secondary || secondary.firstElementChild !== bar) {
+    if (bar.parentElement !== secondary) {
       secondary.insertBefore(bar, secondary.firstChild);
     }
   }
@@ -552,12 +552,7 @@
       if (el.childElementCount === 0 || !(el.textContent || '').trim()) {
         continue;
       }
-      const hasActionOrContent = Boolean(
-        el.querySelector('button, yt-button-shape, a, #donate-button, #title, h2, h3, tp-yt-paper-button')
-      );
-      if (hasActionOrContent) {
-        return el;
-      }
+      return el;
     }
     return null;
   }
@@ -644,8 +639,11 @@
       chevron.textContent = isFundraiserCollapsed ? '▸' : '▾';
     }
 
-    if (bar.parentElement !== secondary) {
-      secondary.insertBefore(bar, shelf);
+    if (bar.parentElement !== secondary || bar !== secondary.firstElementChild) {
+      secondary.insertBefore(bar, secondary.firstChild);
+    }
+    if (shelf.parentElement !== secondary || bar.nextElementSibling !== shelf) {
+      secondary.insertBefore(shelf, bar.nextSibling);
     }
   }
 
@@ -880,7 +878,7 @@
       const secondaryInner = flexy?.querySelector('#secondary #secondary-inner');
       const bar = document.getElementById(BAR_ID);
 
-      if (secondary && (!bar || bar.parentElement !== secondary || secondary.firstElementChild !== bar)) {
+      if (secondary && (!bar || bar.parentElement !== secondary)) {
         scheduleSync();
         return;
       }
