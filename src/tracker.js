@@ -15,7 +15,6 @@
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
   const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
   const TAB_REGISTRY_KEY = 'ytAssistTabRegistryV1';
-  const LAST_COUNTED_SESSION_KEY = 'ytAssistLastCountedMediaV1';
 
   const SESSION_GAP_MS = 15 * 60 * 1000;
   const IDLE_STOP_MS = 30 * 1000;
@@ -59,13 +58,7 @@
   let lastFlushAt = Date.now();
   let lastInteractionAt = Date.now();
   let videoPausedAt = 0;
-  let lastCountedUrl = (() => {
-    try {
-      return sessionStorage.getItem(LAST_COUNTED_SESSION_KEY) || '';
-    } catch {
-      return '';
-    }
-  })();
+  let lastCountedUrl = '';
   let currentVisit = { key: '', asMusic: false, recentVideoMs: 0, flushedCount: false };
   const musicVideoCache = new Map();
   let storageOpQueue = Promise.resolve();
@@ -428,11 +421,6 @@
       return;
     }
     lastCountedUrl = key;
-    try {
-      sessionStorage.setItem(LAST_COUNTED_SESSION_KEY, key);
-    } catch {
-      // Ignore
-    }
     if (key.startsWith('shorts:')) {
       pendingDelta.shortsCount += 1;
       currentVisit = { key, asMusic: false, recentVideoMs: 0, flushedCount: false };
@@ -1634,11 +1622,6 @@
                   trackingSince = getYouTubeDayKey(Date.now(), dayStartHour);
                   lastCountedUrl = '';
                   currentVisit = { key: '', asMusic: false, recentVideoMs: 0, flushedCount: false };
-                  try {
-                    sessionStorage.removeItem(LAST_COUNTED_SESSION_KEY);
-                  } catch {
-                    // Ignore
-                  }
                   clearLocalBackup();
                   renderOverlay();
                 } else if (changes[HOURLY_USAGE_KEY] && changes[HOURLY_USAGE_KEY].newValue) {
