@@ -23,6 +23,10 @@
   const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
+  const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
+  const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
+  const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
+  const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -66,6 +70,11 @@
   const themeButtons = Array.from(document.querySelectorAll('.theme-btn'));
   const autoExpandCheckbox = document.getElementById('auto-expand-checkbox');
   const hideShortsCheckbox = document.getElementById('hide-shorts-checkbox');
+  const shortsGateCheckbox = document.getElementById('shorts-gate-checkbox');
+  const windDownCheckbox = document.getElementById('wind-down-checkbox');
+  const windDownStartSelect = document.getElementById('wind-down-start-select');
+  const windDownEndSelect = document.getElementById('wind-down-end-select');
+  const streakBadge = document.getElementById('streak-badge');
   const dayStartSelect = document.getElementById('day-start-select');
   const breakSelect = document.getElementById('break-select');
   const totalBudgetSelect = document.getElementById('total-budget-select');
@@ -112,6 +121,10 @@
   let savedTotalBudgetMinutes = 0;
   let savedShortsBudgetMinutes = 0;
   let savedShortsCountBudget = 0;
+  let savedShortsGateEnabled = false;
+  let savedWindDownEnabled = false;
+  let savedWindDownStartHour = 23;
+  let savedWindDownEndHour = 7;
   let savedTheme = 'auto';
   let cachedHourlyUsage = {};
   let activeYouTubeTabId = null;
@@ -385,6 +398,71 @@
     updateTaskAddButtonState();
   }
 
+  function populateHourSelect(selectEl) {
+    if (!selectEl) {
+      return;
+    }
+    selectEl.textContent = '';
+    for (let h = 0; h < 24; h += 1) {
+      const opt = document.createElement('option');
+      opt.value = String(h);
+      const period = h < 12 ? 'AM' : 'PM';
+      const displayHour = h % 12 === 0 ? 12 : h % 12;
+      opt.textContent = `${displayHour}:00 ${period}`;
+      selectEl.appendChild(opt);
+    }
+  }
+
+  function sumDayTotalMs(hourlyUsage, dayKey, startHour) {
+    if (!hourlyUsage || typeof hourlyUsage !== 'object') {
+      return 0;
+    }
+    const [y, m, d] = dayKey.split('-').map(Number);
+    const startDate = new Date(y, m - 1, d, startHour, 0, 0, 0);
+    let total = 0;
+    for (let i = 0; i < 24; i += 1) {
+      const slot = new Date(startDate.getTime() + i * 3600 * 1000);
+      const hh = String(slot.getHours()).padStart(2, '0');
+      const hk = `${formatDateKey(slot)}T${hh}`;
+      const bucket = hourlyUsage[hk];
+      if (bucket && Number.isFinite(Number(bucket.totalMs))) {
+        total += Number(bucket.totalMs);
+      }
+    }
+    return total;
+  }
+
+  function updateStreakBadge(hourlyUsage, startHour) {
+    if (!streakBadge) {
+      return;
+    }
+    if (savedTotalBudgetMinutes <= 0) {
+      streakBadge.hidden = true;
+      return;
+    }
+    const limitMs = savedTotalBudgetMinutes * 60 * 1000;
+    const todayStart = getYouTubeDayStartDate(Date.now(), startHour);
+    let streak = 0;
+    for (let i = 1; i <= 365; i += 1) {
+      const dayDate = new Date(todayStart.getTime());
+      dayDate.setDate(dayDate.getDate() - i);
+      const dayKey = formatDateKey(dayDate);
+      const totalMs = sumDayTotalMs(hourlyUsage, dayKey, startHour);
+      if (totalMs > 0 && totalMs <= limitMs) {
+        streak += 1;
+      } else {
+        break;
+      }
+    }
+    if (streak > 0) {
+      streakBadge.textContent = `🔥 ${streak}d`;
+      streakBadge.title = `${streak} consecutive day(s) under your total daily budget`;
+      streakBadge.hidden = false;
+    } else {
+      streakBadge.hidden = true;
+    }
+  }
+
   function closeResetBox() {
     resetStep = 0;
     resetBox.hidden = true;
@@ -394,6 +472,8 @@
   }
 
   populateDayStartOptions();
+  populateHourSelect(windDownStartSelect);
+  populateHourSelect(windDownEndSelect);
 
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs && tabs[0];
@@ -445,6 +525,10 @@
       TOTAL_BUDGET_KEY,
       SHORTS_BUDGET_KEY,
       SHORTS_COUNT_BUDGET_KEY,
+      SHORTS_GATE_KEY,
+      WIND_DOWN_ENABLED_KEY,
+      WIND_DOWN_START_KEY,
+      WIND_DOWN_END_KEY,
     ],
     (localRes) => {
       if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
@@ -477,10 +561,34 @@
       if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)) {
         savedShortsCountBudget = Number(localRes[SHORTS_COUNT_BUDGET_KEY]) || 0;
       }
+      if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_KEY)) {
+        savedShortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
+        savedWindDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_START_KEY)) {
+        savedWindDownStartHour = Number(localRes[WIND_DOWN_START_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_END_KEY)) {
+        savedWindDownEndHour = Number(localRes[WIND_DOWN_END_KEY]);
+      }
       cachedHourlyUsage = localRes[HOURLY_USAGE_KEY] || {};
 
       dayStartSelect.value = String(savedDayStartHour);
       breakSelect.value = String(savedBreakMinutes);
+      if (shortsGateCheckbox) {
+        shortsGateCheckbox.checked = savedShortsGateEnabled;
+      }
+      if (windDownCheckbox) {
+        windDownCheckbox.checked = savedWindDownEnabled;
+      }
+      if (windDownStartSelect) {
+        windDownStartSelect.value = String(savedWindDownStartHour);
+      }
+      if (windDownEndSelect) {
+        windDownEndSelect.value = String(savedWindDownEndHour);
+      }
       if (speedVideoInput) {
         speedVideoInput.value = String(savedSpeedVideo);
       }
@@ -496,6 +604,7 @@
       shortsCountBudgetSelect.value = String(savedShortsCountBudget);
       updateOverlayUI(savedOverlayMode);
       updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+      updateStreakBadge(cachedHourlyUsage, savedDayStartHour);
     }
   );
 
@@ -505,11 +614,13 @@
         if (changes[HOURLY_USAGE_KEY]) {
           cachedHourlyUsage = changes[HOURLY_USAGE_KEY].newValue || {};
           updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+          updateStreakBadge(cachedHourlyUsage, savedDayStartHour);
         }
         if (changes[DAY_START_HOUR_KEY]) {
           savedDayStartHour = Number(changes[DAY_START_HOUR_KEY].newValue ?? 9);
           dayStartSelect.value = String(savedDayStartHour);
           updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+          updateStreakBadge(cachedHourlyUsage, savedDayStartHour);
         }
         if (changes[OVERLAY_MODE_KEY]) {
           savedOverlayMode = normalizeOverlayMode(changes[OVERLAY_MODE_KEY].newValue);
@@ -545,6 +656,31 @@
           savedTotalBudgetMinutes = Number(changes[TOTAL_BUDGET_KEY].newValue ?? 0);
           totalBudgetSelect.value = String(savedTotalBudgetMinutes);
           updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+          updateStreakBadge(cachedHourlyUsage, savedDayStartHour);
+        }
+        if (changes[SHORTS_GATE_KEY]) {
+          savedShortsGateEnabled = Boolean(changes[SHORTS_GATE_KEY].newValue);
+          if (shortsGateCheckbox) {
+            shortsGateCheckbox.checked = savedShortsGateEnabled;
+          }
+        }
+        if (changes[WIND_DOWN_ENABLED_KEY]) {
+          savedWindDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);
+          if (windDownCheckbox) {
+            windDownCheckbox.checked = savedWindDownEnabled;
+          }
+        }
+        if (changes[WIND_DOWN_START_KEY]) {
+          savedWindDownStartHour = Number(changes[WIND_DOWN_START_KEY].newValue ?? 23);
+          if (windDownStartSelect) {
+            windDownStartSelect.value = String(savedWindDownStartHour);
+          }
+        }
+        if (changes[WIND_DOWN_END_KEY]) {
+          savedWindDownEndHour = Number(changes[WIND_DOWN_END_KEY].newValue ?? 7);
+          if (windDownEndSelect) {
+            windDownEndSelect.value = String(savedWindDownEndHour);
+          }
         }
         if (changes[SHORTS_BUDGET_KEY]) {
           savedShortsBudgetMinutes = Number(changes[SHORTS_BUDGET_KEY].newValue ?? 0);
@@ -1131,6 +1267,34 @@
 
   if (customTaskAddBtn) {
     customTaskAddBtn.addEventListener('click', addCustomTask);
+  }
+
+  if (shortsGateCheckbox) {
+    shortsGateCheckbox.addEventListener('change', () => {
+      savedShortsGateEnabled = shortsGateCheckbox.checked;
+      chrome.storage.local.set({ [SHORTS_GATE_KEY]: savedShortsGateEnabled });
+    });
+  }
+
+  if (windDownCheckbox) {
+    windDownCheckbox.addEventListener('change', () => {
+      savedWindDownEnabled = windDownCheckbox.checked;
+      chrome.storage.local.set({ [WIND_DOWN_ENABLED_KEY]: savedWindDownEnabled });
+    });
+  }
+
+  if (windDownStartSelect) {
+    windDownStartSelect.addEventListener('change', () => {
+      savedWindDownStartHour = Number(windDownStartSelect.value);
+      chrome.storage.local.set({ [WIND_DOWN_START_KEY]: savedWindDownStartHour });
+    });
+  }
+
+  if (windDownEndSelect) {
+    windDownEndSelect.addEventListener('change', () => {
+      savedWindDownEndHour = Number(windDownEndSelect.value);
+      chrome.storage.local.set({ [WIND_DOWN_END_KEY]: savedWindDownEndHour });
+    });
   }
 
   dismissBtn.addEventListener('click', () => {

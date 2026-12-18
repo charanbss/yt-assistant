@@ -12,7 +12,10 @@
       <div class="brand">
         <img src="../icons/icon48.png" alt="YT Assistant" class="logo" />
         <div class="title-group">
-          <h1 class="title">YT Assistant</h1>
+          <div class="title-row">
+            <h1 class="title">YT Assistant</h1>
+            <span id="streak-badge" class="streak-badge" hidden></span>
+          </div>
           <p id="ext-status-sub" class="subtitle">Active</p>
         </div>
       </div>
@@ -100,6 +103,14 @@
               <span class="slider"></span>
             </label>
           </div>
+          <div class="divider"></div>
+          <div class="toggle-row">
+            <span class="toggle-label">Shorts breather</span>
+            <label class="switch" aria-label="Pause with a breather overlay when opening Shorts">
+              <input type="checkbox" id="shorts-gate-checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
         </section>
       </div>
 
@@ -177,6 +188,36 @@
                     <option value="30">30</option>
                     <option value="50">50</option>
                   </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="card accordion">
+          <summary class="accordion-summary">
+            <span>Wind-down</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="accordion-body accordion-stack">
+            <div class="toggle-row">
+              <span class="toggle-label">Quiet window</span>
+              <label class="switch" aria-label="Enable wind-down quiet window">
+                <input type="checkbox" id="wind-down-checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="dual-select-grid">
+              <div class="field">
+                <label for="wind-down-start-select" class="field-sub-label">Starts</label>
+                <div class="select-wrap">
+                  <select id="wind-down-start-select" class="select-input" aria-label="Wind-down start hour"></select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="wind-down-end-select" class="field-sub-label">Ends</label>
+                <div class="select-wrap">
+                  <select id="wind-down-end-select" class="select-input" aria-label="Wind-down end hour"></select>
                 </div>
               </div>
             </div>

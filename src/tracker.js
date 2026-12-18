@@ -20,6 +20,10 @@
   const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
+  const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
+  const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
+  const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
+  const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -51,6 +55,7 @@
   const PILL_ID = 'yt-assist-pill';
   const POPOVER_ID = 'yt-assist-popover';
   const BREAK_MODAL_ID = 'yt-assist-break-modal';
+  const SHORTS_GATE_ID = 'yt-assist-shorts-gate';
   const TOAST_ID = 'yt-assist-toast';
   const PLAYER_COPY_ID = 'yt-assist-player-copy';
 
@@ -72,6 +77,13 @@
   let totalBudgetMinutes = 0;
   let shortsBudgetMinutes = 0;
   let shortsCountBudget = 0;
+  let shortsGateEnabled = false;
+  let windDownEnabled = false;
+  let windDownStartHour = 23;
+  let windDownEndHour = 7;
+  let shortsGateShownForSession = false;
+  let isShortsGateOpen = false;
+  let pausedVideosByGate = [];
   let isPopoverOpen = false;
   let hiddenInFullscreen = false;
 
@@ -901,7 +913,14 @@
 
   function ensurePopover() {
     let pop = document.getElementById(POPOVER_ID);
-    if (pop && (!pop.querySelector('#yt-a-sess-music') || !pop.querySelector('#yt-a-surface-badge') || !pop.querySelector('#yt-a-chart-tabs'))) {
+    if (
+      pop &&
+      (!pop.querySelector('#yt-a-sess-music') ||
+        !pop.querySelector('#yt-a-surface-badge') ||
+        !pop.querySelector('#yt-a-chart-tabs') ||
+        !pop.querySelector('#yt-a-streak-badge') ||
+        !pop.querySelector('#yt-a-bar-total'))
+    ) {
       pop.remove();
       pop = null;
     }
@@ -914,6 +933,7 @@
           <div class="yt-assist-pop-title-row">
             <span class="yt-assist-pop-title">YT Assistant</span>
             <span class="yt-assist-pop-badge" id="yt-assist-day-label">From 9:00 AM</span>
+            <span class="yt-assist-pop-badge streak" id="yt-a-streak-badge" hidden></span>
             <span class="yt-assist-pop-badge" id="yt-a-surface-badge" hidden>Music</span>
           </div>
           <button type="button" class="yt-assist-pop-close" id="yt-assist-pop-close" aria-label="Close">✕</button>
@@ -930,9 +950,11 @@
           <div class="yt-assist-col">
             <div class="yt-assist-col-title">Today</div>
             <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-day-total">0s</strong></div>
+            <div class="yt-assist-micro-bar total" id="yt-a-bar-total" hidden><i></i></div>
             <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot video"></i>Videos</span><strong id="yt-a-day-video">0s</strong></div>
             <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot music"></i>Music</span><strong id="yt-a-day-music">0s</strong></div>
             <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot shorts"></i>Shorts</span><strong id="yt-a-day-shorts">0s</strong></div>
+            <div class="yt-assist-micro-bar shorts" id="yt-a-bar-shorts" hidden><i></i></div>
             <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-day-browse">0s</strong></div>
           </div>
         </div>
@@ -1105,6 +1127,7 @@
         </svg>
         <span id="yt-a-hero-count">0</span>
       </span>
+      <span class="yt-assist-winddown-badge" id="yt-a-winddown-badge" hidden title="Wind-down quiet window active">🌙 Sleep</span>
       <span class="yt-assist-sep"></span>
       <span class="yt-assist-metric" title="Overall YouTube time today">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1310,6 +1333,14 @@
     pill.querySelector('#yt-a-hero-day').textContent = formatShortDuration(today.totalMs);
     pill.querySelector('#yt-a-hero-sess').textContent = formatShortDuration(session.totalMs);
 
+    const windDownBadge = pill.querySelector('#yt-a-winddown-badge');
+    const inWindDown = isInWindDownWindow();
+    if (windDownBadge) {
+      windDownBadge.hidden = !inWindDown;
+    }
+    pill.classList.toggle('yt-assist-winddown-active', inWindDown);
+    applyHideShorts(hideShorts);
+
     applyPillBudgetState(pill, today);
 
     const existingPop = document.getElementById(POPOVER_ID);
@@ -1334,6 +1365,17 @@
 
     const trends = getTrendStats(today.totalMs);
     pop.querySelector('#yt-assist-day-label').textContent = `From ${formatHourLabel(dayStartHour)}`;
+    const streakBadge = pop.querySelector('#yt-a-streak-badge');
+    if (streakBadge) {
+      const streak = getUnderBudgetStreakDays();
+      if (streak > 0) {
+        streakBadge.textContent = `🔥 ${streak}d`;
+        streakBadge.title = `${streak} consecutive day(s) under your total daily budget`;
+        streakBadge.hidden = false;
+      } else {
+        streakBadge.hidden = true;
+      }
+    }
     const surfaceBadge = pop.querySelector('#yt-a-surface-badge');
     if (surfaceBadge) {
       const currentSurface = getSurfaceType();
@@ -1343,6 +1385,35 @@
         surfaceBadge.hidden = false;
       } else {
         surfaceBadge.hidden = true;
+      }
+    }
+
+    const totalBar = pop.querySelector('#yt-a-bar-total');
+    if (totalBar) {
+      const totalLimitMs = totalBudgetMinutes > 0 ? totalBudgetMinutes * 60 * 1000 : 0;
+      if (totalLimitMs > 0) {
+        const pct = Math.min(100, Math.round((today.totalMs / totalLimitMs) * 100));
+        totalBar.hidden = false;
+        totalBar.querySelector('i').style.width = `${pct}%`;
+        totalBar.classList.toggle('over', today.totalMs >= totalLimitMs);
+      } else {
+        totalBar.hidden = true;
+      }
+    }
+
+    const shortsBar = pop.querySelector('#yt-a-bar-shorts');
+    if (shortsBar) {
+      const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
+      const timeRatio = shortsLimitMs > 0 ? today.shortsMs / shortsLimitMs : 0;
+      const countRatio = shortsCountBudget > 0 ? today.shortsCount / shortsCountBudget : 0;
+      const maxRatio = Math.max(timeRatio, countRatio);
+      if (shortsLimitMs > 0 || shortsCountBudget > 0) {
+        const pct = Math.min(100, Math.round(maxRatio * 100));
+        shortsBar.hidden = false;
+        shortsBar.querySelector('i').style.width = `${pct}%`;
+        shortsBar.classList.toggle('over', maxRatio >= 1);
+      } else {
+        shortsBar.hidden = true;
       }
     }
 
@@ -1774,6 +1845,17 @@
         e.preventDefault();
         e.stopPropagation();
         copyCleanLink(Boolean(e.shiftKey || e.altKey));
+        btn.classList.add('copied');
+        const linkSvg =
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
+        const checkSvg =
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        btn.innerHTML = checkSvg;
+        clearTimeout(btn._ytCopiedTimer);
+        btn._ytCopiedTimer = setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.innerHTML = linkSvg;
+        }, 1500);
       });
     }
 
@@ -1924,6 +2006,7 @@
       markUserActive();
       reclassifyCurrentVisitAsMusicIfNeeded();
       applySmartPlaybackSpeed(false);
+      checkShortsFrictionGate();
       ensurePlayerCopyButton();
       renderOverlay();
     });
@@ -1980,12 +2063,122 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
   }
 
+  function isInWindDownWindow() {
+    if (!windDownEnabled) {
+      return false;
+    }
+    const hour = new Date().getHours();
+    const start = Number(windDownStartHour) % 24;
+    const end = Number(windDownEndHour) % 24;
+    if (start === end) {
+      return false;
+    }
+    return start > end ? hour >= start || hour < end : hour >= start && hour < end;
+  }
+
+  function getUnderBudgetStreakDays() {
+    if (totalBudgetMinutes <= 0) {
+      return 0;
+    }
+    const limitMs = totalBudgetMinutes * 60 * 1000;
+    const todayStart = getYouTubeDayStartDate(Date.now(), dayStartHour);
+    let streak = 0;
+    for (let i = 1; i <= 365; i += 1) {
+      const dayDate = new Date(todayStart.getTime());
+      dayDate.setDate(dayDate.getDate() - i);
+      const dayKey = formatDateKey(dayDate);
+      const dayBucket = sumDaySeries(getDaySeries(dayKey));
+      if (dayBucket.totalMs > 0 && dayBucket.totalMs <= limitMs) {
+        streak += 1;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function closeShortsGate(resume) {
+    const gate = document.getElementById(SHORTS_GATE_ID);
+    if (gate) {
+      gate.remove();
+    }
+    isShortsGateOpen = false;
+    if (resume) {
+      for (const v of pausedVideosByGate) {
+        if (v && v.isConnected) {
+          v.play().catch(() => {});
+        }
+      }
+    }
+    pausedVideosByGate = [];
+  }
+
+  function checkShortsFrictionGate() {
+    const onShorts = window.location.pathname.startsWith('/shorts/');
+    if (!onShorts) {
+      shortsGateShownForSession = false;
+      if (isShortsGateOpen) {
+        closeShortsGate(false);
+      }
+      return;
+    }
+    if (!extensionEnabled || !shortsGateEnabled || shortsGateShownForSession || isShortsGateOpen) {
+      return;
+    }
+    shortsGateShownForSession = true;
+    isShortsGateOpen = true;
+    pausedVideosByGate = [];
+
+    for (const v of document.querySelectorAll('video')) {
+      if (!v.paused && !v.ended) {
+        v.pause();
+        pausedVideosByGate.push(v);
+      }
+    }
+
+    const today = sumDaySeries(getDisplayTodaySeries());
+    const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
+    const timeRatio = shortsLimitMs > 0 ? today.shortsMs / shortsLimitMs : 0;
+    const countRatio = shortsCountBudget > 0 ? today.shortsCount / shortsCountBudget : 0;
+    const isOverBudget = Math.max(timeRatio, countRatio) >= 1;
+
+    const existing = document.getElementById(SHORTS_GATE_ID);
+    if (existing) {
+      existing.remove();
+    }
+
+    const backdrop = document.createElement('div');
+    backdrop.id = SHORTS_GATE_ID;
+    backdrop.className = 'yt-assist-gate-backdrop';
+    backdrop.innerHTML = `
+      <div class="yt-assist-gate-card" role="dialog" aria-modal="true" aria-label="Shorts breather">
+        ${isOverBudget ? '<span class="yt-assist-gate-badge">Shorts budget reached</span>' : ''}
+        <h3 class="yt-assist-gate-title">Pause, take a breather</h3>
+        <p class="yt-assist-gate-text">Do we really need Shorts right now?</p>
+        <div class="yt-assist-gate-actions">
+          <button type="button" class="yt-assist-gate-home" id="yt-a-gate-home">Back to Home</button>
+          <button type="button" class="yt-assist-gate-ok" id="yt-a-gate-ok">${isOverBudget ? 'OK' : 'Continue'}</button>
+        </div>
+      </div>
+    `;
+
+    backdrop.querySelector('#yt-a-gate-ok').addEventListener('click', () => {
+      closeShortsGate(true);
+    });
+    backdrop.querySelector('#yt-a-gate-home').addEventListener('click', () => {
+      closeShortsGate(false);
+      window.location.href = '/';
+    });
+
+    (document.fullscreenElement || document.body).appendChild(backdrop);
+  }
+
   function applyHideShorts(enabled) {
     const root = document.documentElement;
     if (!root) {
       return;
     }
-    if (enabled) {
+    if (enabled || isInWindDownWindow()) {
       root.dataset.ytHideShorts = '1';
     } else {
       delete root.dataset.ytHideShorts;
@@ -2171,6 +2364,10 @@
             TOTAL_BUDGET_KEY,
             SHORTS_BUDGET_KEY,
             SHORTS_COUNT_BUDGET_KEY,
+            SHORTS_GATE_KEY,
+            WIND_DOWN_ENABLED_KEY,
+            WIND_DOWN_START_KEY,
+            WIND_DOWN_END_KEY,
             BREAK_STATE_KEY,
             LAST_TICK_AT_KEY,
             LAST_RESET_AT_KEY,
@@ -2218,6 +2415,20 @@
             if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)) {
               shortsCountBudget = Number(localRes[SHORTS_COUNT_BUDGET_KEY]) || 0;
             }
+            if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_KEY)) {
+              shortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
+              windDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_START_KEY)) {
+              windDownStartHour = Number(localRes[WIND_DOWN_START_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_END_KEY)) {
+              windDownEndHour = Number(localRes[WIND_DOWN_END_KEY]);
+            }
+            applyHideShorts(hideShorts);
+            checkShortsFrictionGate();
             hourlyUsage = migrateLegacyDaysIfNeeded(localRes);
             currentSession = localRes[CURRENT_SESSION_KEY] || null;
             breakState = localRes[BREAK_STATE_KEY] || { elapsedMs: 0, lastTickAt: Date.now() };
@@ -2384,6 +2595,25 @@
                 }
                 if (changes[SHORTS_COUNT_BUDGET_KEY]) {
                   shortsCountBudget = Number(changes[SHORTS_COUNT_BUDGET_KEY].newValue ?? 0);
+                  renderOverlay();
+                }
+                if (changes[SHORTS_GATE_KEY]) {
+                  shortsGateEnabled = Boolean(changes[SHORTS_GATE_KEY].newValue);
+                  checkShortsFrictionGate();
+                }
+                if (changes[WIND_DOWN_ENABLED_KEY]) {
+                  windDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);
+                  applyHideShorts(hideShorts);
+                  renderOverlay();
+                }
+                if (changes[WIND_DOWN_START_KEY]) {
+                  windDownStartHour = Number(changes[WIND_DOWN_START_KEY].newValue ?? 23);
+                  applyHideShorts(hideShorts);
+                  renderOverlay();
+                }
+                if (changes[WIND_DOWN_END_KEY]) {
+                  windDownEndHour = Number(changes[WIND_DOWN_END_KEY].newValue ?? 7);
+                  applyHideShorts(hideShorts);
                   renderOverlay();
                 }
               });

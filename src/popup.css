@@ -125,6 +125,24 @@ body {
   flex-shrink: 0;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.streak-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 9999px;
+  padding: 1px 6px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 .title {
   font-size: 13.5px;
   font-weight: 600;

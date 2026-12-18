@@ -2,6 +2,22 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.6.0] - 2026-12-19
+
+### Added & Improved
+- **Shorts Breather (Friction Gate)**:
+  - Optional **Shorts breather** toggle in the **General** tab pauses playback once when opening `/shorts/` with a subtle glassy dialog: *"Pause, take a breather — do we really need Shorts right now?"*
+  - Stays open until you click **Continue** / **OK** or **Back to Home** (never self-closes), and displays a **Shorts budget reached** badge when over your Shorts time or count budget.
+- **Wind-Down Quiet Window**:
+  - New collapsible **Wind-down** section in the **Limits** tab lets you set an optional quiet window (e.g., `11:00 PM – 7:00 AM`, overnight-aware).
+  - Automatically hides Shorts during the window (without overwriting your saved **Hide Shorts** preference) and shows a subtle **🌙 Sleep** badge in the hero pill.
+- **Under-Budget Streak Indicator**:
+  - Shows consecutive completed days under your **Total** daily budget (`🔥 Xd`) beside the **YT Assistant** heading in the popup and inside the hero-pill stats popover header.
+- **Budget Progress Micro-Bars in Popover**:
+  - Adds razor-thin `3px` progress bars under **Today → Total** (amber/orange) and **Today → Shorts** (coral-amber) in the stats popover whenever a budget is configured.
+- **Smart Copy-Link Feedback**:
+  - Clicking the top-right hover Copy Link button now briefly swaps to a crisp checkmark (`✓`) with a soft emerald pulse alongside the toast for instant cursor-level confirmation.
+
 ## [2.5.3] - 2026-12-19
 
 ### Improved & Added
