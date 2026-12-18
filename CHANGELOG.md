@@ -2,6 +2,15 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.6.2] - 2026-12-19
+
+### Fixed
+- **Nudge Before Shorts Triggering**:
+  - Matched both `/shorts` and `/shorts/...` paths (catching YouTube's sidebar navigation before redirect).
+  - Prevented `lastPathWasShorts` from being set before settings load and moved initial `checkShortsFrictionGate()` after `hourlyUsage` loads so budget status is accurate.
+  - Also invokes the check on `yt-page-data-updated` for instant SPA detection.
+- **Popover Streak Calculation**: Fixed a `ReferenceError` in `getUnderBudgetStreakDays()` (`getDaySeries` → `getDayHourlySeries`).
+
 ## [2.6.1] - 2026-12-19
 
 ### Improved & Fixed

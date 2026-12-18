@@ -2018,6 +2018,7 @@
     });
     window.addEventListener('yt-page-data-updated', () => {
       reclassifyCurrentVisitAsMusicIfNeeded();
+      checkShortsFrictionGate();
       ensurePlayerCopyButton();
       renderOverlay();
     });
@@ -2092,8 +2093,7 @@
     for (let i = 1; i <= 365; i += 1) {
       const dayDate = new Date(todayStart.getTime());
       dayDate.setDate(dayDate.getDate() - i);
-      const dayKey = formatDateKey(dayDate);
-      const dayBucket = sumDaySeries(getDaySeries(dayKey));
+      const dayBucket = sumDaySeries(getDayHourlySeries(dayDate));
       if (dayBucket.totalMs > 0 && dayBucket.totalMs <= limitMs) {
         streak += 1;
       } else {
@@ -2142,18 +2142,27 @@
     }
   }
 
-  function checkShortsFrictionGate() {
-    const onShorts = window.location.pathname.startsWith('/shorts/');
-    const enteredFromNonShorts = onShorts && !lastPathWasShorts;
-    lastPathWasShorts = onShorts;
+  function isShortsPath() {
+    const p = window.location.pathname;
+    return p === '/shorts' || p.startsWith('/shorts/');
+  }
 
+  function checkShortsFrictionGate() {
+    const onShorts = isShortsPath();
     if (!onShorts) {
+      lastPathWasShorts = false;
       if (isShortsGateOpen) {
         closeShortsGate(false);
       }
       return;
     }
-    if (!extensionEnabled || !shortsGateEnabled || !enteredFromNonShorts || isShortsGateOpen) {
+    if (!extensionEnabled || !shortsGateEnabled) {
+      lastPathWasShorts = false;
+      return;
+    }
+    const enteredFromNonShorts = !lastPathWasShorts;
+    lastPathWasShorts = true;
+    if (!enteredFromNonShorts || isShortsGateOpen) {
       return;
     }
 
@@ -2479,11 +2488,11 @@
               windDownEndHour = Number(localRes[WIND_DOWN_END_KEY]);
             }
             applyHideShorts(hideShorts);
-            checkShortsFrictionGate();
             hourlyUsage = migrateLegacyDaysIfNeeded(localRes);
             currentSession = localRes[CURRENT_SESSION_KEY] || null;
             breakState = localRes[BREAK_STATE_KEY] || { elapsedMs: 0, lastTickAt: Date.now() };
             trackingSince = localRes[TRACKING_SINCE_KEY] || getYouTubeDayKey(Date.now(), dayStartHour);
+            checkShortsFrictionGate();
 
             const now = Date.now();
             const lastResetAt = Number(localRes[LAST_RESET_AT_KEY] || 0);
