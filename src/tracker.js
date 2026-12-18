@@ -1411,6 +1411,138 @@
     }
   }
 
+  function getVisibleRect(el) {
+    if (!el || !el.isConnected) {
+      return null;
+    }
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      parseFloat(style.opacity || '1') <= 0.05
+    ) {
+      return null;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 4 || rect.height < 4) {
+      return null;
+    }
+    return rect;
+  }
+
+  function rectsOverlap(a, b, pad) {
+    return (
+      a.left < b.right + pad &&
+      a.right > b.left - pad &&
+      a.top < b.bottom + pad &&
+      a.bottom > b.top - pad
+    );
+  }
+
+  function positionPlayerCopyButton(player, btn) {
+    if (!player || !btn || !player.isConnected || !btn.isConnected) {
+      return;
+    }
+    const playerRect = player.getBoundingClientRect();
+    if (playerRect.width < 120 || playerRect.height < 80) {
+      return;
+    }
+
+    const btnSize = 34;
+    const baseMargin = 14;
+    const pad = 8;
+    const obstacles = [];
+
+    const overlaySelectors = [
+      '#yt-assist-overlay-root .yt-assist-pill',
+      '#yt-assist-overlay-root .yt-assist-popover.open',
+    ];
+    for (const sel of overlaySelectors) {
+      const rect = getVisibleRect(document.querySelector(sel));
+      if (rect) {
+        obstacles.push(rect);
+      }
+    }
+
+    const scope = player.closest('ytd-reel-video-renderer[is-active]') || player;
+    const ytSelectors = [
+      '.ytp-chrome-top-buttons > *',
+      '.ytp-cards-button',
+      '.ytp-cards-teaser',
+      '.ytp-iv-drawer',
+      '.ytp-popup',
+      '.ytp-paid-content-overlay',
+      'ytd-reel-player-header-renderer',
+      'reel-player-header-renderer',
+      '.ytd-shorts-player-controls',
+    ];
+    for (const sel of ytSelectors) {
+      for (const el of scope.querySelectorAll(sel)) {
+        if (el === btn || el.contains(btn)) {
+          continue;
+        }
+        const rect = getVisibleRect(el);
+        if (
+          rect &&
+          rect.right > playerRect.left + playerRect.width * 0.35 &&
+          rect.left < playerRect.right &&
+          rect.bottom > playerRect.top &&
+          rect.top < playerRect.top + playerRect.height * 0.7
+        ) {
+          obstacles.push(rect);
+        }
+      }
+    }
+
+    const topSet = new Set([baseMargin, 56, 98, 140]);
+    const rightSet = new Set([baseMargin, 56, 98, 140, 184]);
+    for (const obs of obstacles) {
+      const nextRight = Math.ceil(playerRect.right - obs.left) + pad;
+      if (nextRight >= baseMargin && nextRight <= playerRect.width - btnSize - baseMargin) {
+        rightSet.add(nextRight);
+      }
+      const nextTop = Math.ceil(obs.bottom - playerRect.top) + pad;
+      if (nextTop >= baseMargin && nextTop <= playerRect.height * 0.65 - btnSize) {
+        topSet.add(nextTop);
+      }
+    }
+
+    const candidates = [];
+    for (const top of topSet) {
+      for (const right of rightSet) {
+        candidates.push({
+          top,
+          right,
+          score: (top - baseMargin) * 1.4 + (right - baseMargin),
+        });
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+
+    let chosen = { top: baseMargin, right: baseMargin };
+    for (const cand of candidates) {
+      const box = {
+        left: playerRect.right - cand.right - btnSize,
+        right: playerRect.right - cand.right,
+        top: playerRect.top + cand.top,
+        bottom: playerRect.top + cand.top + btnSize,
+      };
+      if (
+        box.left < playerRect.left + baseMargin ||
+        box.bottom > playerRect.top + playerRect.height * 0.7
+      ) {
+        continue;
+      }
+      if (!obstacles.some((obs) => rectsOverlap(box, obs, pad))) {
+        chosen = cand;
+        break;
+      }
+    }
+
+    btn.style.top = `${chosen.top}px`;
+    btn.style.right = `${chosen.right}px`;
+  }
+
   function ensurePlayerCopyButton() {
     const path = window.location.pathname;
     const isMediaPage = path === '/watch' || path.startsWith('/shorts/');
@@ -1451,9 +1583,32 @@
       });
     }
 
+    if (!player.dataset.ytAssistCopyHoverBound) {
+      player.dataset.ytAssistCopyHoverBound = '1';
+      let lastMoveCheck = 0;
+      player.addEventListener('pointerenter', () => {
+        const currentBtn = document.getElementById(PLAYER_COPY_ID);
+        if (currentBtn && currentBtn.parentElement === player) {
+          positionPlayerCopyButton(player, currentBtn);
+        }
+      });
+      player.addEventListener('mousemove', () => {
+        const now = Date.now();
+        if (now - lastMoveCheck < 150) {
+          return;
+        }
+        lastMoveCheck = now;
+        const currentBtn = document.getElementById(PLAYER_COPY_ID);
+        if (currentBtn && currentBtn.parentElement === player) {
+          positionPlayerCopyButton(player, currentBtn);
+        }
+      });
+    }
+
     if (btn.parentElement !== player) {
       player.appendChild(btn);
     }
+    positionPlayerCopyButton(player, btn);
   }
 
   function startTracking() {

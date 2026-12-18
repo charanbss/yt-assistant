@@ -2,6 +2,14 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.4.1] - 2026-12-19
+
+### Improved
+- **Smart Top-Right Hover Copy Link Button**:
+  - Moved the hover-only clean-link copy button to the **top-right** corner across all YouTube video players (normal, theater, fullscreen) and Shorts, visible strictly on player hover.
+  - Made the button slightly more prominent (`34px` glassy circular button with `16px` icon, crisp border, and subtle drop shadow).
+  - Automatically repositions around existing YT Assistant overlays/popovers and YouTube player UI elements (info button, cards teaser, top-right chrome buttons, and open player popups) so it never overlaps them.
+
 ## [2.4.0] - 2026-12-18
 
 ### Added & Improved
@@ -46,6 +54,8 @@ All notable changes to **YT Assistant** are documented in this file.
   - When a watch page includes a YouTube fundraiser shelf, it now appears in a clean, collapsible **Fundraiser** bar directly above the sidebar across all modes—and stays completely hidden when no fundraiser is present.
 - **Multi-Tab Time Arbitration**:
   - Across multiple open YouTube tabs, only **one** tab assigns usage time per second (`ytAssistTabRegistryV1`), with active **video/music playback taking precedence over browsing**, and non-leader tabs staying live-synced via `chrome.storage.onChanged`.
+- **Playback-Start Media Counting**:
+  - Video, music, and Shorts counts now increment only once playback actually starts (including after page reloads) rather than on initial page load.
 
 ## [2.1.1] - 2026-12-15
 
@@ -56,9 +66,14 @@ All notable changes to **YT Assistant** are documented in this file.
 
 ### Highlights & Improvements
 - **Updated Hero Pill Metrics**: Displays **Today's Total Videos + Shorts** (automatically switching to **Today's Shorts Count** when watching Shorts), **Today's Total Time**, and **Session Time**.
-- **Full-Screen Glassy Overlay**: Fixed dark-mode CSS specificity so the full-screen usage pill renders with a crisp glassy dark-gray translucent background (`backdrop-filter: blur(12px)`) and high-contrast white text—staying clearly readable even over bright or white video frames.
 - **Movable Floating Mode & Quick Hide**: Drag the non-fullscreen **Floating** overlay pill anywhere on screen (position is saved across reloads/tabs, and the stats popover opens above or below automatically). Hovering the pill in **Masthead** or **Floating** mode reveals `✕` to turn the overlay off while keeping tracking active.
 - **Live Overlay & Schedule Updates**: Changing **Usage overlay** (`Masthead` / `Floating` / `Off`), **Day starts**, or **Break reminder** in the popup applies immediately on open YouTube tabs with no page reload required.
+- **Release Notes Clarity**: Improved release notes structure and automatic installation instructions in GitHub Releases.
+
+## [2.0.1] - 2026-12-14
+
+### Improved & Fixed
+- **Full-Screen Glassy Overlay**: Fixed dark-mode CSS specificity so the full-screen usage pill renders with a crisp glassy dark-gray translucent background (`backdrop-filter: blur(12px)`) and high-contrast white text—staying clearly readable even over bright or white video frames.
 - **Minimalist Modern Popup UI**: Redesigned the popup with circular hero stat rings (`Today`, `Videos`, `Shorts`), custom-styled select dropdowns, and a cleaner two-card settings layout.
 - **Detailed Export & JSON Import**: Expanded **Export** to a `schemaVersion: 2` JSON backup with lifetime summaries, daily & hourly breakdowns, and settings; added **Import** to merge and restore backups.
 - **15-Minute Session Continuity & Reload Resilience**:

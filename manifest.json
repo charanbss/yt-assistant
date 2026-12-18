@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Assistant",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Enhances YouTube's sidebar (Suggestions, Comments, Ask AI, Fundraiser) and provides a clean local-only YouTube, Music & Shorts usage tracker.",
   "permissions": [
     "storage",
