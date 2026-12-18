@@ -1106,6 +1106,23 @@ ytd-popup-container.yt-assist-hide-popup {
   line-height: 1.4;
 }
 
+.yt-assist-gate-progress {
+  width: 100%;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.yt-assist-gate-progress > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #818cf8;
+  transition: width 4s linear;
+}
+
 .yt-assist-gate-actions {
   display: flex;
   gap: 8px;

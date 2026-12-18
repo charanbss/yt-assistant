@@ -81,8 +81,10 @@
   let windDownEnabled = false;
   let windDownStartHour = 23;
   let windDownEndHour = 7;
-  let shortsGateShownForSession = false;
+  let lastPathWasShorts = false;
   let isShortsGateOpen = false;
+  let shortsGateAutoCloseTimer = null;
+  let shortsGatePauseTimer = null;
   let pausedVideosByGate = [];
   let isPopoverOpen = false;
   let hiddenInFullscreen = false;
@@ -1911,6 +1913,7 @@
       const isVisible = document.visibilityState === 'visible';
       const hasFocus = document.hasFocus();
       const isPlaying = isAnyVideoPlaying();
+      checkShortsFrictionGate();
       const isRecentlyActive = now - lastInteractionAt < IDLE_STOP_MS;
       const isEligible = isPlaying || (isVisible && isRecentlyActive);
 
@@ -2000,6 +2003,9 @@
       flushUsage();
     });
     window.addEventListener('beforeunload', removeTabFromRegistry);
+    window.addEventListener('popstate', () => {
+      checkShortsFrictionGate();
+    });
     window.addEventListener('yt-navigate-finish', () => {
       videoPausedAt = 0;
       lastSpeedAppliedKey = '';
@@ -2098,6 +2104,14 @@
   }
 
   function closeShortsGate(resume) {
+    if (shortsGateAutoCloseTimer !== null) {
+      clearTimeout(shortsGateAutoCloseTimer);
+      shortsGateAutoCloseTimer = null;
+    }
+    if (shortsGatePauseTimer !== null) {
+      clearInterval(shortsGatePauseTimer);
+      shortsGatePauseTimer = null;
+    }
     const gate = document.getElementById(SHORTS_GATE_ID);
     if (gate) {
       gate.remove();
@@ -2109,32 +2123,56 @@
           v.play().catch(() => {});
         }
       }
+      const activeShort = document.querySelector('ytd-reel-video-renderer[is-active] video, #shorts-player video');
+      if (activeShort && activeShort.paused && !activeShort.ended) {
+        activeShort.play().catch(() => {});
+      }
     }
     pausedVideosByGate = [];
   }
 
+  function pauseShortsVideosForGate() {
+    for (const v of document.querySelectorAll('video')) {
+      if (!v.paused && !v.ended) {
+        v.pause();
+        if (!pausedVideosByGate.includes(v)) {
+          pausedVideosByGate.push(v);
+        }
+      }
+    }
+  }
+
   function checkShortsFrictionGate() {
     const onShorts = window.location.pathname.startsWith('/shorts/');
+    const enteredFromNonShorts = onShorts && !lastPathWasShorts;
+    lastPathWasShorts = onShorts;
+
     if (!onShorts) {
-      shortsGateShownForSession = false;
       if (isShortsGateOpen) {
         closeShortsGate(false);
       }
       return;
     }
-    if (!extensionEnabled || !shortsGateEnabled || shortsGateShownForSession || isShortsGateOpen) {
+    if (!extensionEnabled || !shortsGateEnabled || !enteredFromNonShorts || isShortsGateOpen) {
       return;
     }
-    shortsGateShownForSession = true;
+
     isShortsGateOpen = true;
     pausedVideosByGate = [];
+    pauseShortsVideosForGate();
 
-    for (const v of document.querySelectorAll('video')) {
-      if (!v.paused && !v.ended) {
-        v.pause();
-        pausedVideosByGate.push(v);
-      }
+    // Keep catching the initial Short if YouTube mounts/autoplays it just after navigation.
+    if (shortsGatePauseTimer !== null) {
+      clearInterval(shortsGatePauseTimer);
     }
+    shortsGatePauseTimer = setInterval(() => {
+      if (!isShortsGateOpen) {
+        clearInterval(shortsGatePauseTimer);
+        shortsGatePauseTimer = null;
+        return;
+      }
+      pauseShortsVideosForGate();
+    }, 120);
 
     const today = sumDaySeries(getDisplayTodaySeries());
     const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
@@ -2151,10 +2189,11 @@
     backdrop.id = SHORTS_GATE_ID;
     backdrop.className = 'yt-assist-gate-backdrop';
     backdrop.innerHTML = `
-      <div class="yt-assist-gate-card" role="dialog" aria-modal="true" aria-label="Shorts breather">
+      <div class="yt-assist-gate-card" role="dialog" aria-modal="true" aria-label="Nudge Before Shorts">
         ${isOverBudget ? '<span class="yt-assist-gate-badge">Shorts budget reached</span>' : ''}
         <h3 class="yt-assist-gate-title">Pause, take a breather</h3>
         <p class="yt-assist-gate-text">Do we really need Shorts right now?</p>
+        ${!isOverBudget ? '<div class="yt-assist-gate-progress" aria-hidden="true"><i></i></div>' : ''}
         <div class="yt-assist-gate-actions">
           <button type="button" class="yt-assist-gate-home" id="yt-a-gate-home">Back to Home</button>
           <button type="button" class="yt-assist-gate-ok" id="yt-a-gate-ok">${isOverBudget ? 'OK' : 'Continue'}</button>
@@ -2171,6 +2210,18 @@
     });
 
     (document.fullscreenElement || document.body).appendChild(backdrop);
+
+    if (!isOverBudget) {
+      const bar = backdrop.querySelector('.yt-assist-gate-progress > i');
+      if (bar) {
+        requestAnimationFrame(() => {
+          bar.style.width = '0%';
+        });
+      }
+      shortsGateAutoCloseTimer = setTimeout(() => {
+        closeShortsGate(true);
+      }, 4000);
+    }
   }
 
   function applyHideShorts(enabled) {

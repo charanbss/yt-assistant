@@ -2,6 +2,12 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.6.1] - 2026-12-19
+
+### Improved & Fixed
+- **Popup Header Cleanup**: Removed the `"Active on youtube.com"` subtitle line from the popup header.
+- **Nudge Before Shorts**: Renamed **Shorts breather** to **Nudge Before Shorts**, triggers every time you navigate from a non-Shorts URL to a `/shorts/` URL, and continuously pauses the initial Short until the overlay finishes (`4s` auto-close bar when under budget) or you click **OK** / **Back to Home** (no auto-close when over budget).
+
 ## [2.6.0] - 2026-12-19
 
 ### Added & Improved

@@ -214,7 +214,9 @@
     powerBtn.classList.toggle('active', enabled);
     powerBtn.setAttribute('aria-pressed', String(enabled));
     powerBtn.title = enabled ? 'Disable YT Assistant' : 'Enable YT Assistant';
-    extStatusSub.textContent = enabled ? 'Active on youtube.com' : 'Disabled on youtube.com';
+    if (extStatusSub) {
+      extStatusSub.hidden = true;
+    }
     settingsGroup.classList.toggle('disabled', !enabled);
   }
 
