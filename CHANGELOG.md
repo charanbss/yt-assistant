@@ -2,6 +2,12 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.5.1] - 2026-12-19
+
+### Improved & Added
+- **Glassy Tabbed Popup Redesign**: Replaced the crowded screen with a modern translucent glassy UI, softer slate-blue accent (reserving red strictly for **Reset**), minimal text, **General | Limits | Tasks** tabs, and collapsible accordions for **Daily budgets**, **Playback speed**, and **Built-in tasks (10)**.
+- **10% Budget Remaining Toasts**: Shows a subtle glassy toast once per day per budget category (**Total time**, **Shorts time**, **Shorts count**) when only 10% or less remains.
+
 ## [2.5.0] - 2026-12-19
 
 ### Added & Improved

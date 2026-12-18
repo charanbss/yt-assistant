@@ -31,11 +31,27 @@
   const OVERLAY_MODES = ['masthead', 'floating', 'off'];
   const THEMES = ['auto', 'dark', 'light'];
 
+  const BUILTIN_BREAK_TASKS = [
+    'Stand up, walk to another room, and grab a full glass of water.',
+    'Step away from your desk and do 15 bodyweight squats or calf raises.',
+    'Walk around your space for 2 minutes and roll your shoulders back 10 times.',
+    'Stand up and look out a window at something far away for 30 seconds.',
+    'Stand up, reach both arms overhead for 20 seconds, then stretch your hamstrings.',
+    'Walk to the kitchen or hallway and back while taking 5 slow deep breaths.',
+    'Do 10 wall or desk push-ups and shake out your hands and legs.',
+    'Stand up and march in place or pace around the room for 60 seconds.',
+    'Step away from the screen, stretch your neck gently side-to-side, and refill your bottle.',
+    'Take a brisk 2-minute walk around your room or stairs before sitting back down.',
+  ];
+
   const powerBtn = document.getElementById('power-btn');
-  const pageToggleBtn = document.getElementById('page-toggle-btn');
-  const pageBackBtn = document.getElementById('page-back-btn');
-  const pageMain = document.getElementById('page-main');
-  const pageExtras = document.getElementById('page-extras');
+  const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
+  const tabPanels = {
+    general: document.getElementById('tab-general'),
+    limits: document.getElementById('tab-limits'),
+    tasks: document.getElementById('tab-tasks'),
+  };
+  const builtinTasksList = document.getElementById('builtin-tasks-list');
   const speedVideoInput = document.getElementById('speed-video-input');
   const speedMusicInput = document.getElementById('speed-music-input');
   const speedShortsInput = document.getElementById('speed-shorts-input');
@@ -93,7 +109,6 @@
   let savedSpeedVideo = 1;
   let savedSpeedMusic = 1;
   let savedSpeedShorts = 1;
-  let activePage = 'main'; // 'main' | 'extras'
   let savedTotalBudgetMinutes = 0;
   let savedShortsBudgetMinutes = 0;
   let savedShortsCountBudget = 0;
@@ -302,15 +317,29 @@
     return Math.round(Math.min(4, Math.max(0.25, num)) * 100) / 100;
   }
 
-  function setPopupPage(page) {
-    activePage = page === 'extras' ? 'extras' : 'main';
-    if (pageMain && pageExtras) {
-      pageMain.hidden = activePage !== 'main';
-      pageExtras.hidden = activePage !== 'extras';
+  function setActiveTab(tabName) {
+    const target = Object.prototype.hasOwnProperty.call(tabPanels, tabName) ? tabName : 'general';
+    for (const btn of tabButtons) {
+      const isSelected = btn.dataset.tab === target;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
     }
-    if (pageToggleBtn) {
-      pageToggleBtn.classList.toggle('active', activePage === 'extras');
-      pageToggleBtn.setAttribute('aria-pressed', String(activePage === 'extras'));
+    for (const [name, panel] of Object.entries(tabPanels)) {
+      if (panel) {
+        panel.hidden = name !== target;
+      }
+    }
+  }
+
+  function renderBuiltinTasks() {
+    if (!builtinTasksList) {
+      return;
+    }
+    builtinTasksList.textContent = '';
+    for (const task of BUILTIN_BREAK_TASKS) {
+      const li = document.createElement('li');
+      li.textContent = task;
+      builtinTasksList.appendChild(li);
     }
   }
 
@@ -1055,15 +1084,10 @@
     }
   });
 
-  if (pageToggleBtn) {
-    pageToggleBtn.addEventListener('click', () => {
-      setPopupPage(activePage === 'extras' ? 'main' : 'extras');
-    });
+  for (const btn of tabButtons) {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   }
-
-  if (pageBackBtn) {
-    pageBackBtn.addEventListener('click', () => setPopupPage('main'));
-  }
+  renderBuiltinTasks();
 
   function bindSpeedInput(inputEl, key, setter) {
     if (!inputEl) {

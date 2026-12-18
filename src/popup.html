@@ -13,30 +13,17 @@
         <img src="../icons/icon48.png" alt="YT Assistant" class="logo" />
         <div class="title-group">
           <h1 class="title">YT Assistant</h1>
-          <p id="ext-status-sub" class="subtitle">Active on youtube.com</p>
+          <p id="ext-status-sub" class="subtitle">Active</p>
         </div>
       </div>
-      <div class="header-actions">
-        <button type="button" id="page-toggle-btn" class="icon-btn" aria-pressed="false" title="Custom tasks & playback speed" aria-label="Custom tasks and playback speed">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" y1="7" x2="20" y2="7" />
-            <line x1="4" y1="12" x2="20" y2="12" />
-            <line x1="4" y1="17" x2="20" y2="17" />
-            <circle cx="9" cy="7" r="2" fill="var(--bg)" />
-            <circle cx="15" cy="12" r="2" fill="var(--bg)" />
-            <circle cx="10" cy="17" r="2" fill="var(--bg)" />
-          </svg>
-        </button>
-        <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Assistant">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v8" />
-            <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-          </svg>
-        </button>
-      </div>
+      <button type="button" id="power-btn" class="power-btn active" aria-pressed="true" title="Disable YT Assistant">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v8" />
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+        </svg>
+      </button>
     </header>
 
-    <div id="page-main" class="popup-page">
     <section class="hero-grid" aria-label="Today's usage summary">
       <div class="hero-item">
         <div id="hero-total-circle" class="hero-circle hero-total">
@@ -50,183 +37,206 @@
           <strong id="pop-today-videos" class="hero-value">0s</strong>
           <span class="hero-label">Videos</span>
         </div>
-        <span id="pop-today-videos-count" class="hero-sub">0 watched</span>
+        <span id="pop-today-videos-count" class="hero-sub">0</span>
       </div>
       <div class="hero-item">
         <div class="hero-circle hero-music">
           <strong id="pop-today-music" class="hero-value">0s</strong>
           <span class="hero-label">Music</span>
         </div>
-        <span id="pop-today-music-count" class="hero-sub">0 watched</span>
+        <span id="pop-today-music-count" class="hero-sub">0</span>
       </div>
       <div class="hero-item">
         <div id="hero-shorts-circle" class="hero-circle hero-shorts">
           <strong id="pop-today-shorts" class="hero-value">0s</strong>
           <span class="hero-label">Shorts</span>
         </div>
-        <span id="pop-today-shorts-count" class="hero-sub">0 watched</span>
+        <span id="pop-today-shorts-count" class="hero-sub">0</span>
       </div>
     </section>
 
+    <nav class="tab-bar" role="tablist" aria-label="Popup sections">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="general">General</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="limits">Limits</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tasks">Tasks</button>
+    </nav>
+
     <div id="settings-group" class="settings-group">
-      <section class="card">
-        <div class="field">
-          <span class="field-label">Sidebar default</span>
-          <div class="segmented" role="group" aria-label="Default sidebar view">
-            <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
-            <button type="button" class="seg-btn" data-mode="comments">Comments</button>
-            <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
-          </div>
-        </div>
-
-        <div class="toggle-row">
-          <span class="toggle-label">Auto-expand description</span>
-          <label class="switch" aria-label="Auto-expand description">
-            <input type="checkbox" id="auto-expand-checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="toggle-row">
-          <span class="toggle-label">Hide Shorts</span>
-          <label class="switch" aria-label="Hide Shorts on Home, Search, and Suggestions">
-            <input type="checkbox" id="hide-shorts-checkbox" />
-            <span class="slider"></span>
-          </label>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="field">
-          <span class="field-label">Usage overlay (always tracks)</span>
-          <div class="segmented" role="group" aria-label="Usage overlay">
-            <button type="button" class="overlay-btn" data-overlay="masthead">Masthead</button>
-            <button type="button" class="overlay-btn" data-overlay="floating">Floating</button>
-            <button type="button" class="overlay-btn" data-overlay="off" title="Hide overlay while keeping usage tracking active">Off</button>
-          </div>
-        </div>
-
-        <div class="dual-select-grid">
+      <!-- General Tab -->
+      <div id="tab-general" class="tab-panel">
+        <section class="card">
           <div class="field">
-            <label for="day-start-select" class="field-label">Day starts</label>
-            <div class="select-wrap">
-              <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+            <span class="field-label">Sidebar</span>
+            <div class="segmented" role="group" aria-label="Default sidebar view">
+              <button type="button" class="seg-btn" data-mode="suggestions">Suggestions</button>
+              <button type="button" class="seg-btn" data-mode="comments">Comments</button>
+              <button type="button" class="seg-btn" data-mode="ask">Ask AI</button>
             </div>
           </div>
-          <div class="field">
-            <label for="break-select" class="field-label">Break reminder</label>
-            <div class="select-wrap">
-              <select id="break-select" class="select-input" aria-label="Break reminder">
-                <option value="0">Off</option>
-                <option value="15">15 min</option>
-                <option value="30">30 min</option>
-                <option value="45">45 min</option>
-                <option value="60">1 hour</option>
-                <option value="90">1.5 hours</option>
-                <option value="120">2 hours</option>
-              </select>
-            </div>
-          </div>
-        </div>
 
-        <div class="triple-select-grid">
           <div class="field">
-            <label for="total-budget-select" class="field-label">Total time</label>
-            <div class="select-wrap">
-              <select id="total-budget-select" class="select-input" aria-label="Total daily budget">
-                <option value="0">Off</option>
-                <option value="30">30 min</option>
-                <option value="60">1 hour</option>
-                <option value="90">1.5 hours</option>
-                <option value="120">2 hours</option>
-                <option value="180">3 hours</option>
-                <option value="240">4 hours</option>
-              </select>
+            <span class="field-label">Overlay</span>
+            <div class="segmented" role="group" aria-label="Usage overlay">
+              <button type="button" class="overlay-btn" data-overlay="masthead">Masthead</button>
+              <button type="button" class="overlay-btn" data-overlay="floating">Floating</button>
+              <button type="button" class="overlay-btn" data-overlay="off" title="Hide overlay while keeping tracking active">Off</button>
             </div>
           </div>
-          <div class="field">
-            <label for="shorts-budget-select" class="field-label">Shorts time</label>
-            <div class="select-wrap">
-              <select id="shorts-budget-select" class="select-input" aria-label="Shorts daily time budget">
-                <option value="0">Off</option>
-                <option value="10">10 min</option>
-                <option value="15">15 min</option>
-                <option value="20">20 min</option>
-                <option value="30">30 min</option>
-                <option value="45">45 min</option>
-                <option value="60">1 hour</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="shorts-count-budget-select" class="field-label">Shorts count</label>
-            <div class="select-wrap">
-              <select id="shorts-count-budget-select" class="select-input" aria-label="Shorts daily count budget">
-                <option value="0">Off</option>
-                <option value="5">5</option>
-                <option value="10">10</option>
-                <option value="15">15</option>
-                <option value="20">20</option>
-                <option value="30">30</option>
-                <option value="50">50</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-    </div>
+        </section>
 
-    <div id="page-extras" class="popup-page" hidden>
-      <div class="subpage-header">
-        <button type="button" id="page-back-btn" class="subpage-back-btn" aria-label="Back to overview">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          <span>Back</span>
-        </button>
-        <h2 class="subpage-title">Tasks &amp; Speed</h2>
+        <section class="card card-compact">
+          <div class="toggle-row">
+            <span class="toggle-label">Expand description</span>
+            <label class="switch" aria-label="Auto-expand description">
+              <input type="checkbox" id="auto-expand-checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="toggle-row">
+            <span class="toggle-label">Hide Shorts</span>
+            <label class="switch" aria-label="Hide Shorts on Home, Search, and Suggestions">
+              <input type="checkbox" id="hide-shorts-checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </section>
       </div>
 
-      <section class="card">
-        <div class="field">
-          <span class="field-label">Smart playback speed (0.25× – 4×)</span>
-          <div class="triple-select-grid">
+      <!-- Limits Tab -->
+      <div id="tab-limits" class="tab-panel" hidden>
+        <section class="card">
+          <div class="dual-select-grid">
             <div class="field">
-              <label for="speed-video-input" class="field-sub-label">Videos</label>
-              <input type="number" id="speed-video-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for videos" />
+              <label for="day-start-select" class="field-label">Day starts</label>
+              <div class="select-wrap">
+                <select id="day-start-select" class="select-input" aria-label="Day starts"></select>
+              </div>
             </div>
             <div class="field">
-              <label for="speed-music-input" class="field-sub-label">Music</label>
-              <input type="number" id="speed-music-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for music videos" />
-            </div>
-            <div class="field">
-              <label for="speed-shorts-input" class="field-sub-label">Shorts</label>
-              <input type="number" id="speed-shorts-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for shorts" />
+              <label for="break-select" class="field-label">Break every</label>
+              <div class="select-wrap">
+                <select id="break-select" class="select-input" aria-label="Break reminder">
+                  <option value="0">Off</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="45">45 min</option>
+                  <option value="60">1 hour</option>
+                  <option value="90">1.5 hours</option>
+                  <option value="120">2 hours</option>
+                </select>
+              </div>
             </div>
           </div>
-          <p class="sub-hint">Applies automatically per media type without overriding manual changes on the current video.</p>
-        </div>
-      </section>
+        </section>
 
-      <section class="card">
-        <div class="tasks-header-row">
-          <span class="field-label">Custom break tasks</span>
-          <span id="custom-tasks-count" class="count-pill">0 / 5</span>
-        </div>
-        <div class="task-add-row">
-          <input type="text" id="custom-task-input" class="text-input" maxlength="120" placeholder="Add a movement task..." aria-label="New custom break task" />
-          <button type="button" id="custom-task-add-btn" class="btn-primary task-add-btn" disabled>Add</button>
-        </div>
-        <ul id="custom-tasks-list" class="task-list" aria-label="Custom break tasks"></ul>
-        <p class="sub-hint">Your custom tasks are picked randomly alongside all 10 built-in movement tasks.</p>
-      </section>
+        <details class="card accordion" open>
+          <summary class="accordion-summary">
+            <span>Daily budgets</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="accordion-body">
+            <div class="triple-select-grid">
+              <div class="field">
+                <label for="total-budget-select" class="field-sub-label">Total</label>
+                <div class="select-wrap">
+                  <select id="total-budget-select" class="select-input" aria-label="Total daily budget">
+                    <option value="0">Off</option>
+                    <option value="30">30m</option>
+                    <option value="60">1h</option>
+                    <option value="90">1.5h</option>
+                    <option value="120">2h</option>
+                    <option value="180">3h</option>
+                    <option value="240">4h</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="shorts-budget-select" class="field-sub-label">Shorts</label>
+                <div class="select-wrap">
+                  <select id="shorts-budget-select" class="select-input" aria-label="Shorts daily time budget">
+                    <option value="0">Off</option>
+                    <option value="10">10m</option>
+                    <option value="15">15m</option>
+                    <option value="20">20m</option>
+                    <option value="30">30m</option>
+                    <option value="45">45m</option>
+                    <option value="60">1h</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="shorts-count-budget-select" class="field-sub-label">Count</label>
+                <div class="select-wrap">
+                  <select id="shorts-count-budget-select" class="select-input" aria-label="Shorts daily count budget">
+                    <option value="0">Off</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="20">20</option>
+                    <option value="30">30</option>
+                    <option value="50">50</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="card accordion">
+          <summary class="accordion-summary">
+            <span>Playback speed</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="accordion-body">
+            <div class="triple-select-grid">
+              <div class="field">
+                <label for="speed-video-input" class="field-sub-label">Videos</label>
+                <input type="number" id="speed-video-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for videos" />
+              </div>
+              <div class="field">
+                <label for="speed-music-input" class="field-sub-label">Music</label>
+                <input type="number" id="speed-music-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for music videos" />
+              </div>
+              <div class="field">
+                <label for="speed-shorts-input" class="field-sub-label">Shorts</label>
+                <input type="number" id="speed-shorts-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for shorts" />
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tasks Tab -->
+      <div id="tab-tasks" class="tab-panel" hidden>
+        <section class="card">
+          <div class="tasks-header-row">
+            <span class="field-label">Custom tasks</span>
+            <span id="custom-tasks-count" class="count-pill">0 / 5</span>
+          </div>
+          <div class="task-add-row">
+            <input type="text" id="custom-task-input" class="text-input" maxlength="120" placeholder="Add a movement task…" aria-label="New custom break task" />
+            <button type="button" id="custom-task-add-btn" class="btn-primary task-add-btn" disabled>Add</button>
+          </div>
+          <ul id="custom-tasks-list" class="task-list" aria-label="Custom break tasks"></ul>
+        </section>
+
+        <details class="card accordion">
+          <summary class="accordion-summary">
+            <span>Built-in tasks (10)</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="accordion-body">
+            <ul id="builtin-tasks-list" class="builtin-list" aria-label="Built-in movement tasks"></ul>
+          </div>
+        </details>
+      </div>
     </div>
 
     <section id="apply-banner" class="banner" hidden>
-      <p id="banner-text" class="banner-text">Settings saved. Reload to apply.</p>
+      <p id="banner-text" class="banner-text">Saved. Reload to apply.</p>
       <div id="banner-actions" class="banner-actions">
-        <button type="button" id="reload-btn" class="btn-primary">Reload YouTube</button>
+        <button type="button" id="reload-btn" class="btn-primary">Reload</button>
         <button type="button" id="dismiss-btn" class="btn-secondary">Later</button>
       </div>
     </section>
@@ -254,7 +264,6 @@
           <button type="button" id="reset-btn" class="action-btn danger-outline">Reset</button>
         </div>
       </div>
-      <p class="hint">Local-only · Alt+1/2/3 · Alt+O · Alt+C · Alt+Shift+C</p>
     </footer>
   </main>
   <script src="popup.js"></script>

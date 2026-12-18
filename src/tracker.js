@@ -25,6 +25,7 @@
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
   const BACKUP_STORAGE_KEY = 'ytAssistUsageBackupV1';
   const TAB_REGISTRY_KEY = 'ytAssistTabRegistryV1';
+  const BUDGET_TOAST_KEY = 'ytAssistBudgetToastV1';
 
   const SESSION_GAP_MS = 15 * 60 * 1000;
   const IDLE_STOP_MS = 30 * 1000;
@@ -1468,6 +1469,80 @@
     }
   }
 
+  function readNotifiedBudgetToasts() {
+    try {
+      const raw = localStorage.getItem(BUDGET_TOAST_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function markBudgetToastNotified(key) {
+    try {
+      const map = readNotifiedBudgetToasts();
+      const todayKey = getYouTubeDayKey(Date.now(), dayStartHour);
+      for (const existing of Object.keys(map)) {
+        if (!existing.startsWith(`${todayKey}:`)) {
+          delete map[existing];
+        }
+      }
+      map[key] = true;
+      localStorage.setItem(BUDGET_TOAST_KEY, JSON.stringify(map));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function checkBudgetReminderToasts(today) {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    const todayKey = getYouTubeDayKey(Date.now(), dayStartHour);
+    const notified = readNotifiedBudgetToasts();
+    const totalLimitMs = totalBudgetMinutes > 0 ? totalBudgetMinutes * 60 * 1000 : 0;
+    const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
+
+    const checks = [];
+    if (totalLimitMs > 0) {
+      const ratio = today.totalMs / totalLimitMs;
+      if (ratio >= 0.9 && ratio < 1) {
+        checks.push({
+          key: `${todayKey}:total:${totalBudgetMinutes}`,
+          msg: `Total budget: ${formatShortDuration(Math.max(1000, totalLimitMs - today.totalMs))} left`,
+        });
+      }
+    }
+    if (shortsLimitMs > 0) {
+      const ratio = today.shortsMs / shortsLimitMs;
+      if (ratio >= 0.9 && ratio < 1) {
+        checks.push({
+          key: `${todayKey}:shortsTime:${shortsBudgetMinutes}`,
+          msg: `Shorts budget: ${formatShortDuration(Math.max(1000, shortsLimitMs - today.shortsMs))} left`,
+        });
+      }
+    }
+    if (shortsCountBudget > 0) {
+      const ratio = today.shortsCount / shortsCountBudget;
+      if (ratio >= 0.9 && ratio < 1) {
+        const left = Math.max(1, shortsCountBudget - today.shortsCount);
+        checks.push({
+          key: `${todayKey}:shortsCount:${shortsCountBudget}`,
+          msg: `Shorts count budget: ${left} left`,
+        });
+      }
+    }
+
+    for (const item of checks) {
+      if (!notified[item.key]) {
+        markBudgetToastNotified(item.key);
+        showToast(item.msg);
+        break; // Show one clean toast at a time; others fire on next tick
+      }
+    }
+  }
+
   function applyPillBudgetState(pill, today) {
     const budgetClasses = [
       'yt-assist-budget-total-warn',
@@ -1493,6 +1568,8 @@
     } else if (totalRatio >= 0.8) {
       pill.classList.add('yt-assist-budget-total-warn');
     }
+
+    checkBudgetReminderToasts(today);
   }
 
   function getVisibleRect(el) {
