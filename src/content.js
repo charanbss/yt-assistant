@@ -63,7 +63,12 @@
     if (!rawText) {
       return '';
     }
-    const match = rawText.replace(/,/g, '').match(/\d+/);
+    const trimmed = rawText.trim();
+    const alreadyCompact = /^(\d+(?:[.,]\d+)?)\s*([KMB])$/i.exec(trimmed);
+    if (alreadyCompact) {
+      return `${alreadyCompact[1]}${alreadyCompact[2].toUpperCase()}`;
+    }
+    const match = trimmed.replace(/,/g, '').match(/\d+/);
     if (!match) {
       return '';
     }
@@ -75,11 +80,33 @@
   }
 
   function updateCommentCount(flexy) {
-    const countEl = flexy?.querySelector('ytd-comments#comments ytd-comments-header-renderer #count');
-    if (!countEl) {
+    const countEl = flexy?.querySelector(
+      'ytd-comments#comments ytd-comments-header-renderer #count, ytd-comments-entry-point-header-renderer #count, ytd-comments-entry-point-header-renderer #comment-count, #comment-teaser #count'
+    );
+    if (countEl) {
+      const formatted = formatCompactCount(countEl.textContent || '');
+      if (formatted) {
+        cachedCommentCount = formatted;
+        return;
+      }
+    }
+
+    const videoId = new URLSearchParams(window.location.search).get('v');
+    if (!videoId) {
       return;
     }
-    cachedCommentCount = formatCompactCount(countEl.textContent || '');
+    try {
+      window.dispatchEvent(new CustomEvent('yt-assist-probe-music'));
+    } catch {
+      // Ignore
+    }
+    const ds = document.documentElement ? document.documentElement.dataset : null;
+    if (ds && ds.ytAssistCommentVideoId === videoId && ds.ytAssistCommentCount) {
+      const formatted = formatCompactCount(ds.ytAssistCommentCount);
+      if (formatted) {
+        cachedCommentCount = formatted;
+      }
+    }
   }
 
   function findLiveChatFrame(flexy) {

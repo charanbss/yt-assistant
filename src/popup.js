@@ -466,7 +466,7 @@
     return {
       schemaVersion: 3,
       app: 'YT Assistant',
-      appVersion: manifest ? manifest.version : '2.2.0',
+      appVersion: manifest ? manifest.version : '2.2.1',
       exportedAt: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
       dayStartHour: startHour,

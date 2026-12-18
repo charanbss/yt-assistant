@@ -2,6 +2,11 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.2.1] - 2026-12-18
+
+### Fixed
+- **Early Comment Count Display**: Shows the compact comment count on the **Comments** / **Chat & Comments** tab immediately on watch-page load (from YouTube's watch data & comments entry-point teaser) without waiting to open the Comments tab.
+
 ## [2.2.0] - 2026-12-18
 
 ### Added & Improved

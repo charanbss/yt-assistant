@@ -112,6 +112,100 @@
     return false;
   }
 
+  function extractCommentCountFromWatchData(data) {
+    if (!data || typeof data !== 'object') {
+      return '';
+    }
+    const results = data.contents?.twoColumnWatchNextResults?.results?.results?.contents;
+    if (Array.isArray(results)) {
+      for (const section of results) {
+        const items = section?.itemSectionRenderer?.contents;
+        if (!Array.isArray(items)) {
+          continue;
+        }
+        for (const item of items) {
+          const ep = item?.commentsEntryPointHeaderRenderer;
+          if (ep && ep.commentCount) {
+            const text = ep.commentCount.simpleText || ep.commentCount.runs?.map((r) => r.text).join('') || '';
+            if (text) {
+              return text;
+            }
+          }
+        }
+      }
+    }
+
+    const panels = data.engagementPanels;
+    if (Array.isArray(panels)) {
+      for (const panel of panels) {
+        const renderer = panel?.engagementPanelSectionListRenderer;
+        if (renderer?.targetId === 'engagement-panel-comments-section') {
+          const info = renderer.header?.engagementPanelTitleHeaderRenderer?.contextualInfo;
+          const text = info?.simpleText || info?.runs?.map((r) => r.text).join('') || '';
+          if (text) {
+            return text;
+          }
+        }
+      }
+    }
+    return '';
+  }
+
+  function probeCurrentCommentCount(videoId) {
+    const root = document.documentElement;
+    if (!root || !videoId) {
+      return;
+    }
+
+    const dataSources = [];
+    try {
+      const watchRoot =
+        document.querySelector('ytd-watch-flexy:not([hidden])') ||
+        document.querySelector('ytd-watch-grid:not([hidden])') ||
+        document.querySelector('ytd-watch-flexy, ytd-watch-grid');
+      if (watchRoot) {
+        if (watchRoot.data) {
+          dataSources.push(watchRoot.data);
+        }
+        if (watchRoot.__data && watchRoot.__data.data) {
+          dataSources.push(watchRoot.__data.data);
+        }
+      }
+    } catch {
+      // Ignore
+    }
+
+    try {
+      const app = document.querySelector('ytd-app');
+      if (app && app.data && app.data.response) {
+        dataSources.push(app.data.response);
+      }
+    } catch {
+      // Ignore
+    }
+
+    try {
+      if (window.ytInitialData) {
+        dataSources.push(window.ytInitialData);
+      }
+    } catch {
+      // Ignore
+    }
+
+    for (const data of dataSources) {
+      const currentEndpointId = data?.currentVideoEndpoint?.watchEndpoint?.videoId;
+      if (currentEndpointId && currentEndpointId !== videoId) {
+        continue;
+      }
+      const countText = extractCommentCountFromWatchData(data);
+      if (countText) {
+        root.dataset.ytAssistCommentVideoId = videoId;
+        root.dataset.ytAssistCommentCount = countText;
+        return;
+      }
+    }
+  }
+
   function probeCurrentMusicVideo() {
     const root = document.documentElement;
     if (!root) {
@@ -120,12 +214,16 @@
     if (window.location.pathname !== '/watch') {
       delete root.dataset.ytAssistVideoId;
       delete root.dataset.ytAssistIsMusic;
+      delete root.dataset.ytAssistCommentVideoId;
+      delete root.dataset.ytAssistCommentCount;
       return;
     }
     const videoId = new URLSearchParams(window.location.search).get('v');
     if (!videoId) {
       return;
     }
+
+    probeCurrentCommentCount(videoId);
 
     const candidates = getCandidatePlayerResponses();
     for (const pr of candidates) {
