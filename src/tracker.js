@@ -1240,12 +1240,20 @@
       if (existingPop) {
         existingPop.hidden = true;
       }
+      const copyBtn = document.getElementById(PLAYER_COPY_ID);
+      if (copyBtn && copyBtn.parentElement) {
+        positionPlayerCopyButton(copyBtn.parentElement, copyBtn);
+      }
       return;
     }
 
     const pop = ensurePopover();
     pop.hidden = false;
     positionPopover(pill, pop);
+    const copyBtn = document.getElementById(PLAYER_COPY_ID);
+    if (copyBtn && copyBtn.parentElement) {
+      positionPlayerCopyButton(copyBtn.parentElement, copyBtn);
+    }
 
     const trends = getTrendStats(today.totalMs);
     pop.querySelector('#yt-assist-day-label').textContent = `From ${formatHourLabel(dayStartHour)}`;
@@ -1453,12 +1461,15 @@
     const pad = 8;
     const obstacles = [];
 
-    const overlaySelectors = [
-      '#yt-assist-overlay-root .yt-assist-pill',
-      '#yt-assist-overlay-root .yt-assist-popover.open',
+    const overlayEls = [
+      document.getElementById(PILL_ID),
+      document.getElementById(POPOVER_ID),
     ];
-    for (const sel of overlaySelectors) {
-      const rect = getVisibleRect(document.querySelector(sel));
+    for (const el of overlayEls) {
+      if (!el || el.hidden) {
+        continue;
+      }
+      const rect = getVisibleRect(el);
       if (rect) {
         obstacles.push(rect);
       }
@@ -1711,6 +1722,10 @@
         hiddenInFullscreen = false;
       }
       renderOverlay();
+      ensurePlayerCopyButton();
+      requestAnimationFrame(() => {
+        ensurePlayerCopyButton();
+      });
     });
 
     window.addEventListener('pagehide', () => {
