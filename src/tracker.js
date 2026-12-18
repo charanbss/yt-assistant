@@ -2,12 +2,14 @@
   'use strict';
 
   const EXT_ENABLED_KEY = 'ytExtensionEnabled';
+  const HIDE_SHORTS_KEY = 'ytHideShorts';
   const HOURLY_USAGE_KEY = 'ytHourlyUsage';
   const LEGACY_USAGE_DAYS_KEY = 'ytUsageDays';
   const CURRENT_SESSION_KEY = 'ytCurrentSession';
   const TRACKING_SINCE_KEY = 'ytTrackingSince';
   const DAY_START_HOUR_KEY = 'ytDayStartHour';
   const OVERLAY_MODE_KEY = 'ytOverlayMode';
+  const LAST_ACTIVE_OVERLAY_KEY = 'ytLastActiveOverlayMode';
   const FLOATING_POS_KEY = 'ytFloatingPos';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
   const BREAK_STATE_KEY = 'ytBreakState';
@@ -40,10 +42,15 @@
   const PILL_ID = 'yt-assist-pill';
   const POPOVER_ID = 'yt-assist-popover';
   const BREAK_MODAL_ID = 'yt-assist-break-modal';
+  const TOAST_ID = 'yt-assist-toast';
 
   let extensionEnabled = true;
+  let hideShorts = false;
   let dayStartHour = 9;
   let overlayMode = 'masthead'; // 'masthead' | 'floating' | 'off'
+  let lastActiveOverlayMode = 'masthead';
+  let chartRange = 'today'; // 'today' | '7d'
+  let toastTimer = null;
   let floatingPos = null;
   let suppressNextPillClick = false;
   let breakReminderMinutes = 60;
@@ -810,7 +817,7 @@
 
   function ensurePopover() {
     let pop = document.getElementById(POPOVER_ID);
-    if (pop && (!pop.querySelector('#yt-a-sess-music') || !pop.querySelector('#yt-a-surface-badge'))) {
+    if (pop && (!pop.querySelector('#yt-a-sess-music') || !pop.querySelector('#yt-a-surface-badge') || !pop.querySelector('#yt-a-chart-tabs'))) {
       pop.remove();
       pop = null;
     }
@@ -847,7 +854,10 @@
         </div>
         <div class="yt-assist-chart-wrap">
           <div class="yt-assist-chart-header">
-            <span>Daily Activity</span>
+            <div class="yt-assist-chart-tabs" id="yt-a-chart-tabs" role="group" aria-label="Activity chart range">
+              <button type="button" class="yt-assist-chart-tab active" data-range="today">Today</button>
+              <button type="button" class="yt-assist-chart-tab" data-range="7d">7 Days</button>
+            </div>
             <span id="yt-a-chart-peak">Peak 0m</span>
           </div>
           <div class="yt-assist-chart" id="yt-a-chart-bars"></div>
@@ -868,6 +878,14 @@
         isPopoverOpen = false;
         renderOverlay();
       });
+      const tabBtns = pop.querySelectorAll('.yt-assist-chart-tab');
+      for (const tabBtn of tabBtns) {
+        tabBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          chartRange = tabBtn.dataset.range === '7d' ? '7d' : 'today';
+          renderOverlay();
+        });
+      }
     }
 
     const host = document.fullscreenElement || document.body;
@@ -877,7 +895,22 @@
     return pop;
   }
 
-  function renderChart(pop, series) {
+  function getSevenDaySeries() {
+    const todayStart = getYouTubeDayStartDate(Date.now(), dayStartHour);
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const dStart = new Date(todayStart.getTime() - i * 24 * 3600 * 1000);
+      const totals = sumDaySeries(getDayHourlySeries(dStart));
+      days.push({
+        label: dStart.toLocaleDateString('en-US', { weekday: 'short' }),
+        dateKey: formatDateKey(dStart),
+        ...totals,
+      });
+    }
+    return days;
+  }
+
+  function renderChart(pop, todaySeries) {
     const barsEl = pop.querySelector('#yt-a-chart-bars');
     const axisEl = pop.querySelector('#yt-a-chart-axis');
     const peakEl = pop.querySelector('#yt-a-chart-peak');
@@ -885,17 +918,25 @@
       return;
     }
 
+    const tabBtns = pop.querySelectorAll('.yt-assist-chart-tab');
+    for (const tabBtn of tabBtns) {
+      tabBtn.classList.toggle('active', tabBtn.dataset.range === chartRange);
+    }
+
+    const activeSeries = chartRange === '7d' ? getSevenDaySeries() : todaySeries;
+    const count = activeSeries.length;
+
     let maxMs = 0;
-    for (const item of series) {
+    for (const item of activeSeries) {
       if (item.totalMs > maxMs) {
         maxMs = item.totalMs;
       }
     }
     peakEl.textContent = `Peak ${formatShortDuration(maxMs)}`;
 
-    if (barsEl.childElementCount !== 24) {
+    if (barsEl.childElementCount !== count) {
       barsEl.innerHTML = '';
-      for (let i = 0; i < 24; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const bar = document.createElement('div');
         bar.className = 'yt-assist-bar';
         const shortsSeg = document.createElement('div');
@@ -913,8 +954,8 @@
 
     const scaleMax = Math.max(maxMs, 60 * 1000);
     const barNodes = barsEl.children;
-    for (let i = 0; i < 24; i += 1) {
-      const item = series[i];
+    for (let i = 0; i < count; i += 1) {
+      const item = activeSeries[i];
       const bar = barNodes[i];
       const totalPct = item.totalMs > 0 ? Math.max(8, Math.round((item.totalMs / scaleMax) * 100)) : 4;
       const shortsPct = item.totalMs > 0 ? Math.round(((item.shortsMs || 0) / item.totalMs) * 100) : 0;
@@ -925,16 +966,21 @@
       bar.children[0].style.height = `${shortsPct}%`;
       bar.children[1].style.height = `${musicPct}%`;
       bar.children[2].style.height = `${videoPct}%`;
-      bar.title = `${formatHourLabel(item.hour)}: ${formatShortDuration(item.totalMs)} (Videos ${formatShortDuration(item.videoMs)} · Music ${formatShortDuration(item.musicMs || 0)} · Shorts ${formatShortDuration(item.shortsMs)})`;
+      const prefix = chartRange === '7d' ? `${item.label} (${item.dateKey})` : formatHourLabel(item.hour);
+      bar.title = `${prefix}: ${formatShortDuration(item.totalMs)} (Videos ${formatShortDuration(item.videoMs)} · Music ${formatShortDuration(item.musicMs || 0)} · Shorts ${formatShortDuration(item.shortsMs)})`;
     }
 
-    axisEl.innerHTML = `
-      <span>${formatCompactHour(series[0].hour)}</span>
-      <span>${formatCompactHour(series[6].hour)}</span>
-      <span>${formatCompactHour(series[12].hour)}</span>
-      <span>${formatCompactHour(series[18].hour)}</span>
-      <span>${formatCompactHour(series[23].hour)}</span>
-    `;
+    if (chartRange === '7d') {
+      axisEl.innerHTML = activeSeries.map((d) => `<span>${d.label}</span>`).join('');
+    } else {
+      axisEl.innerHTML = `
+        <span>${formatCompactHour(todaySeries[0].hour)}</span>
+        <span>${formatCompactHour(todaySeries[6].hour)}</span>
+        <span>${formatCompactHour(todaySeries[12].hour)}</span>
+        <span>${formatCompactHour(todaySeries[18].hour)}</span>
+        <span>${formatCompactHour(todaySeries[23].hour)}</span>
+      `;
+    }
   }
 
   function positionPopover(pill, pop) {
@@ -1459,6 +1505,163 @@
         renderOverlay();
       }
     });
+
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (!extensionEnabled || !event.altKey || event.ctrlKey || event.metaKey) {
+          return;
+        }
+        if (isTypingTarget(event.target)) {
+          return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === 'o' && !event.shiftKey) {
+          event.preventDefault();
+          toggleOverlayShortcut();
+        } else if (key === 'c') {
+          event.preventDefault();
+          copyCleanLink(event.shiftKey);
+        }
+      },
+      true
+    );
+  }
+
+  function isTypingTarget(target) {
+    if (!(target instanceof Element)) {
+      return false;
+    }
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function applyHideShorts(enabled) {
+    const root = document.documentElement;
+    if (!root) {
+      return;
+    }
+    if (enabled) {
+      root.dataset.ytHideShorts = '1';
+    } else {
+      delete root.dataset.ytHideShorts;
+    }
+  }
+
+  function showToast(message) {
+    const host = document.fullscreenElement || document.body;
+    if (!host) {
+      return;
+    }
+    let toast = document.getElementById(TOAST_ID);
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = TOAST_ID;
+      toast.className = 'yt-assist-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+    }
+    if (toast.parentElement !== host) {
+      host.appendChild(toast);
+    }
+    toast.textContent = message;
+    void toast.offsetWidth;
+    toast.classList.add('visible');
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+    }
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+    }, 1800);
+  }
+
+  function buildCleanYouTubeUrl(withTimestamp) {
+    const path = window.location.pathname;
+    if (path === '/watch') {
+      const v = new URLSearchParams(window.location.search).get('v');
+      if (v) {
+        let url = `https://www.youtube.com/watch?v=${encodeURIComponent(v)}`;
+        if (withTimestamp) {
+          const videos = document.querySelectorAll('video');
+          let currentSec = 0;
+          for (const vid of videos) {
+            if (Number.isFinite(vid.currentTime) && vid.currentTime >= 1) {
+              currentSec = Math.floor(vid.currentTime);
+              break;
+            }
+          }
+          if (currentSec > 0) {
+            url += `&t=${currentSec}s`;
+          }
+        }
+        return { url, timestampSec: withTimestamp ? url.match(/&t=(\d+)s$/)?.[1] || '' : '' };
+      }
+    }
+    if (path.startsWith('/shorts/')) {
+      const shortId = path.split('/')[2];
+      if (shortId) {
+        return { url: `https://www.youtube.com/shorts/${encodeURIComponent(shortId)}`, timestampSec: '' };
+      }
+    }
+    return { url: `${window.location.origin}${path}`, timestampSec: '' };
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+    }
+    return fallbackCopyText(text);
+  }
+
+  function fallbackCopyText(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return Promise.resolve();
+    } catch {
+      return Promise.reject();
+    }
+  }
+
+  function copyCleanLink(withTimestamp) {
+    const { url, timestampSec } = buildCleanYouTubeUrl(withTimestamp);
+    copyTextToClipboard(url)
+      .then(() => {
+        showToast(timestampSec ? `Clean link copied (${formatDuration(Number(timestampSec) * 1000)})` : 'Clean link copied');
+      })
+      .catch(() => {
+        showToast('Could not copy link');
+      });
+  }
+
+  function toggleOverlayShortcut() {
+    if (overlayMode !== 'off') {
+      lastActiveOverlayMode = overlayMode;
+      overlayMode = 'off';
+      isPopoverOpen = false;
+      if (chrome.runtime && chrome.runtime.id) {
+        chrome.storage.local.set({
+          [LAST_ACTIVE_OVERLAY_KEY]: lastActiveOverlayMode,
+          [OVERLAY_MODE_KEY]: 'off',
+        });
+      }
+      renderOverlay();
+      showToast('Overlay hidden (tracking active)');
+    } else {
+      overlayMode = lastActiveOverlayMode === 'floating' ? 'floating' : 'masthead';
+      if (chrome.runtime && chrome.runtime.id) {
+        chrome.storage.local.set({ [OVERLAY_MODE_KEY]: overlayMode });
+      }
+      renderOverlay();
+      showToast(`Overlay shown (${overlayMode})`);
+    }
   }
 
   function migrateLegacyDaysIfNeeded(localRes) {
@@ -1491,7 +1694,7 @@
 
   function init() {
     try {
-      chrome.storage.sync.get([EXT_ENABLED_KEY], (syncRes) => {
+      chrome.storage.sync.get([EXT_ENABLED_KEY, HIDE_SHORTS_KEY], (syncRes) => {
         extensionEnabled = Object.prototype.hasOwnProperty.call(syncRes, EXT_ENABLED_KEY)
           ? Boolean(syncRes[EXT_ENABLED_KEY])
           : true;
@@ -1499,6 +1702,11 @@
         if (!extensionEnabled) {
           return;
         }
+
+        hideShorts = Object.prototype.hasOwnProperty.call(syncRes, HIDE_SHORTS_KEY)
+          ? Boolean(syncRes[HIDE_SHORTS_KEY])
+          : false;
+        applyHideShorts(hideShorts);
 
         chrome.storage.local.get(
           [
@@ -1508,6 +1716,7 @@
             TRACKING_SINCE_KEY,
             DAY_START_HOUR_KEY,
             OVERLAY_MODE_KEY,
+            LAST_ACTIVE_OVERLAY_KEY,
             FLOATING_POS_KEY,
             BREAK_MINUTES_KEY,
             BREAK_STATE_KEY,
@@ -1521,8 +1730,14 @@
             if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
               dayStartHour = Number(localRes[DAY_START_HOUR_KEY]);
             }
+            if (localRes[LAST_ACTIVE_OVERLAY_KEY] === 'masthead' || localRes[LAST_ACTIVE_OVERLAY_KEY] === 'floating') {
+              lastActiveOverlayMode = localRes[LAST_ACTIVE_OVERLAY_KEY];
+            }
             if (localRes[OVERLAY_MODE_KEY]) {
               overlayMode = localRes[OVERLAY_MODE_KEY];
+              if (overlayMode === 'masthead' || overlayMode === 'floating') {
+                lastActiveOverlayMode = overlayMode;
+              }
             }
             if (localRes[FLOATING_POS_KEY]) {
               floatingPos = localRes[FLOATING_POS_KEY];
@@ -1611,6 +1826,13 @@
 
             if (chrome.storage && chrome.storage.onChanged) {
               chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === 'sync') {
+                  if (changes[HIDE_SHORTS_KEY]) {
+                    hideShorts = Boolean(changes[HIDE_SHORTS_KEY].newValue);
+                    applyHideShorts(hideShorts);
+                  }
+                  return;
+                }
                 if (area !== 'local') {
                   return;
                 }
@@ -1652,6 +1874,9 @@
                 }
                 if (changes[OVERLAY_MODE_KEY]) {
                   overlayMode = changes[OVERLAY_MODE_KEY].newValue || 'masthead';
+                  if (overlayMode === 'masthead' || overlayMode === 'floating') {
+                    lastActiveOverlayMode = overlayMode;
+                  }
                   renderOverlay();
                 }
                 if (changes[FLOATING_POS_KEY]) {

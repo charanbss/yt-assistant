@@ -5,6 +5,7 @@
   const MODE_KEY = 'ytSidebarMode';
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
   const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
+  const HIDE_SHORTS_KEY = 'ytHideShorts';
   const THEME_KEY = 'ytPopupTheme';
 
   const HOURLY_USAGE_KEY = 'ytHourlyUsage';
@@ -29,6 +30,7 @@
   const overlayButtons = Array.from(document.querySelectorAll('.overlay-btn'));
   const themeButtons = Array.from(document.querySelectorAll('.theme-btn'));
   const autoExpandCheckbox = document.getElementById('auto-expand-checkbox');
+  const hideShortsCheckbox = document.getElementById('hide-shorts-checkbox');
   const dayStartSelect = document.getElementById('day-start-select');
   const breakSelect = document.getElementById('break-select');
   const popTodayTotal = document.getElementById('pop-today-total');
@@ -58,10 +60,12 @@
   let savedExtEnabled = true;
   let savedMode = 'suggestions';
   let savedAutoExpand = true;
+  let savedHideShorts = false;
   let savedOverlayMode = 'masthead';
   let savedDayStartHour = 9;
   let savedBreakMinutes = 60;
   let savedTheme = 'auto';
+  let cachedHourlyUsage = {};
   let activeYouTubeTabId = null;
   let resetStep = 0;
 
@@ -234,7 +238,7 @@
     }
   });
 
-  chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, THEME_KEY], (result) => {
+  chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, HIDE_SHORTS_KEY, THEME_KEY], (result) => {
     savedExtEnabled = Object.prototype.hasOwnProperty.call(result, EXT_ENABLED_KEY)
       ? Boolean(result[EXT_ENABLED_KEY])
       : true;
@@ -251,11 +255,16 @@
       ? Boolean(result[AUTO_EXPAND_KEY])
       : true;
 
+    savedHideShorts = Object.prototype.hasOwnProperty.call(result, HIDE_SHORTS_KEY)
+      ? Boolean(result[HIDE_SHORTS_KEY])
+      : false;
+
     savedTheme = normalizeTheme(result[THEME_KEY]);
 
     updateExtEnabledUI(savedExtEnabled);
     updateModeUI(savedMode);
     autoExpandCheckbox.checked = savedAutoExpand;
+    hideShortsCheckbox.checked = savedHideShorts;
     updateThemeUI(savedTheme);
   });
 
@@ -271,13 +280,51 @@
       if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
         savedBreakMinutes = Number(localRes[BREAK_MINUTES_KEY]);
       }
+      cachedHourlyUsage = localRes[HOURLY_USAGE_KEY] || {};
 
       dayStartSelect.value = String(savedDayStartHour);
       breakSelect.value = String(savedBreakMinutes);
       updateOverlayUI(savedOverlayMode);
-      updateTodaySummary(localRes[HOURLY_USAGE_KEY], savedDayStartHour);
+      updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
     }
   );
+
+  if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local') {
+        if (changes[HOURLY_USAGE_KEY]) {
+          cachedHourlyUsage = changes[HOURLY_USAGE_KEY].newValue || {};
+          updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+        }
+        if (changes[DAY_START_HOUR_KEY]) {
+          savedDayStartHour = Number(changes[DAY_START_HOUR_KEY].newValue ?? 9);
+          dayStartSelect.value = String(savedDayStartHour);
+          updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+        }
+        if (changes[OVERLAY_MODE_KEY]) {
+          savedOverlayMode = normalizeOverlayMode(changes[OVERLAY_MODE_KEY].newValue);
+          updateOverlayUI(savedOverlayMode);
+        }
+        if (changes[BREAK_MINUTES_KEY]) {
+          savedBreakMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
+          breakSelect.value = String(savedBreakMinutes);
+        }
+      } else if (area === 'sync') {
+        if (changes[HIDE_SHORTS_KEY]) {
+          savedHideShorts = Boolean(changes[HIDE_SHORTS_KEY].newValue);
+          hideShortsCheckbox.checked = savedHideShorts;
+        }
+        if (changes[AUTO_EXPAND_KEY]) {
+          savedAutoExpand = Boolean(changes[AUTO_EXPAND_KEY].newValue);
+          autoExpandCheckbox.checked = savedAutoExpand;
+        }
+        if (changes[THEME_KEY]) {
+          savedTheme = normalizeTheme(changes[THEME_KEY].newValue);
+          updateThemeUI(savedTheme);
+        }
+      }
+    });
+  }
 
   powerBtn.addEventListener('click', () => {
     const nextEnabled = !savedExtEnabled;
@@ -341,6 +388,14 @@
       chrome.storage.sync.set({ [AUTO_EXPAND_KEY]: nextAutoExpand }, () => {
         showBanner();
       });
+    }
+  });
+
+  hideShortsCheckbox.addEventListener('change', () => {
+    const nextHideShorts = hideShortsCheckbox.checked;
+    if (nextHideShorts !== savedHideShorts) {
+      savedHideShorts = nextHideShorts;
+      chrome.storage.sync.set({ [HIDE_SHORTS_KEY]: nextHideShorts });
     }
   });
 
@@ -466,7 +521,7 @@
     return {
       schemaVersion: 3,
       app: 'YT Assistant',
-      appVersion: manifest ? manifest.version : '2.2.1',
+      appVersion: manifest ? manifest.version : '2.3.0',
       exportedAt: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
       dayStartHour: startHour,
@@ -479,6 +534,9 @@
         autoExpandDescription: Object.prototype.hasOwnProperty.call(syncRes, AUTO_EXPAND_KEY)
           ? Boolean(syncRes[AUTO_EXPAND_KEY])
           : savedAutoExpand,
+        hideShorts: Object.prototype.hasOwnProperty.call(syncRes, HIDE_SHORTS_KEY)
+          ? Boolean(syncRes[HIDE_SHORTS_KEY])
+          : savedHideShorts,
         popupTheme: normalizeTheme(syncRes[THEME_KEY] || savedTheme),
         overlayMode: normalizeOverlayMode(localRes[OVERLAY_MODE_KEY] || savedOverlayMode),
         breakReminderMinutes: Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)
@@ -513,7 +571,7 @@
         BREAK_MINUTES_KEY,
       ],
       (localRes) => {
-        chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, AUTO_EXPAND_KEY, THEME_KEY], (syncRes) => {
+        chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, AUTO_EXPAND_KEY, HIDE_SHORTS_KEY, THEME_KEY], (syncRes) => {
           const payload = buildDetailedExportPayload(localRes || {}, syncRes || {});
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);

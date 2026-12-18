@@ -9,7 +9,8 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
 - **Clean 3-mode sidebar switcher**: Switch between **Suggestions**, **Comments**, and **Ask AI** directly from the top of the sidebar (with a compact comment count badge like `1.7K` when > 0, and **Chat & Comments** when live chat is available).
 - **Playlist, Live Chat & Fundraiser aware**: Keeps collapsible playlists at the top of **Suggestions** mode, places Live Chat in a collapsible section at the top of **Comments** mode (auto-collapsing when scrolling down comments and reopening on scroll back up), and displays a collapsible **Fundraiser** bar above the sidebar whenever a video includes a fundraiser shelf.
 - **Synced with YouTube's Ask AI & Live Chat**: Clicking **Ask** or **Live chat** below the video switches to **Ask AI** or **Comments** respectively, and closing the Ask box with **X** returns to **Suggestions**.
-- **Keyboard shortcuts**: Use `Alt+1` (Suggestions), `Alt+2` (Comments), `Alt+3` (Ask AI), or `Alt+S` (cycle tabs) on watch pages.
+- **Keyboard shortcuts**: Use `Alt+1` (Suggestions), `Alt+2` (Comments), `Alt+3` (Ask AI), or `Alt+S` (cycle tabs) on watch pages; `Alt+O` to toggle the usage overlay (keeps tracking); `Alt+C` to copy a clean link without tracking params; `Alt+Shift+C` to copy a clean link with the current timestamp.
+- **Hide Shorts (Optional)**: Toggle **Hide Shorts** in the popup to hide Shorts shelves and items on Home, Search, and Suggestions.
 - **Hover Watch Later**: Hover any video thumbnail (Home, Search, feeds, or sidebar suggestions) to reveal a compact Watch Later icon in the top-left corner.
 
 ### Healthy Usage, Music & Shorts Overlay
@@ -18,7 +19,7 @@ A lightweight Chrome extension (Manifest V3) for `youtube.com` that enhances the
   - Automatically separates **Videos**, **Music** (detected locally via Official Artist badges, microformat metadata, and description signals on `youtube.com`), **Shorts**, and **Browsing**.
   - Paused videos automatically transition to **Browsing** time after **15 seconds** of pause, and idle/inactive tabs stop counting after **30 seconds**.
   - Across multiple open YouTube tabs, only **one** tab counts at a time, with active **video/music playback taking precedence over browsing**.
-- **24-Hour Activity Chart & Popover**: Click the pill to view **Current Session**, **Today** (since your configurable day-start hour, default `9:00 AM`), a **24-hour Daily Activity stacked bar chart** (Videos, Music, and Shorts), **Yesterday**, **7d Avg**, and **Tracking since**.
+- **24-Hour & 7-Day Activity Chart & Popover**: Click the pill to view **Current Session**, **Today** (since your configurable day-start hour, default `9:00 AM`), a **Today | 7 Days** stacked bar chart (Videos, Music, and Shorts), **Yesterday**, **7d Avg**, and **Tracking since**.
 - **Break Reminders with Movement Tasks**: Configurable break timer (default `1 hour`) that pauses playing videos, displays a random physical movement task to get you moving around, and automatically resumes your videos when you click **OK**.
 - **100% Local-Only, Hourly & Cookie-Safe**: Stored at an hourly granularity (`ytHourlyUsage`) in `chrome.storage.local` with a `localStorage` backup mirror—changing the daily reset hour never loses data, clearing `youtube.com` cookies/site data never erases history, and you can **Export** detailed JSON backups, **Import** backups, or **Reset** (with two-step `RESET` confirmation) anytime. See [PRIVACY.md](PRIVACY.md).
 

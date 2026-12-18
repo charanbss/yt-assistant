@@ -574,6 +574,48 @@ html[dark] .yt-assist-chart-header {
   color: #aaaaaa;
 }
 
+.yt-assist-chart-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html[dark] .yt-assist-chart-tabs {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.yt-assist-chart-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--yt-spec-text-secondary, #606060);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html[dark] .yt-assist-chart-tab {
+  color: #aaaaaa;
+}
+
+.yt-assist-chart-tab.active {
+  background: var(--yt-spec-base-background, #ffffff);
+  color: var(--yt-spec-text-primary, #0f0f0f);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+html[dark] .yt-assist-chart-tab.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f1f1f1;
+  box-shadow: none;
+}
+
 .yt-assist-chart {
   display: flex;
   align-items: flex-end;
@@ -822,4 +864,44 @@ a.yt-lockup-view-model__content-image:hover > .yt-assist-wl-btn {
 ytd-popup-container.yt-assist-hide-popup {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* Subtle glassy shortcut toast */
+.yt-assist-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(6px);
+  z-index: 2147483647;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background: rgba(28, 28, 32, 0.78);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  font-family: "Roboto", "Arial", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.yt-assist-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Hide Shorts on Home, Search, and Suggestions when enabled */
+html[data-yt-hide-shorts="1"] ytd-rich-shelf-renderer[is-shorts],
+html[data-yt-hide-shorts="1"] ytd-reel-shelf-renderer,
+html[data-yt-hide-shorts="1"] grid-shelf-view-model:has(a[href^="/shorts/"]),
+html[data-yt-hide-shorts="1"] ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+html[data-yt-hide-shorts="1"] ytd-video-renderer:has(a[href^="/shorts/"]),
+html[data-yt-hide-shorts="1"] ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+html[data-yt-hide-shorts="1"] #secondary #related yt-lockup-view-model:has(a[href^="/shorts/"]),
+html[data-yt-hide-shorts="1"] ytd-search yt-lockup-view-model:has(a[href^="/shorts/"]) {
+  display: none !important;
 }

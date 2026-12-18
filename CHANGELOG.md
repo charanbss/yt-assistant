@@ -2,6 +2,20 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.3.0] - 2026-12-18
+
+### Added & Improved
+- **New Keyboard Shortcuts & Subtle Glassy Toast**:
+  - `Alt+O`: Toggle the usage overlay pill between visible (`Masthead` / `Floating`) and `Off` without interrupting tracking.
+  - `Alt+C`: Copy a clean, canonical YouTube link with tracking parameters (`?si=...`, `&pp=...`) stripped.
+  - `Alt+Shift+C`: Copy a clean YouTube link with the current playback timestamp (`&t=...s`).
+- **Hide Shorts Toggle**:
+  - Added a **Hide Shorts** toggle in the popup that hides Shorts shelves and items across **Home**, **Search**, and **Suggestions** immediately without requiring a page reload.
+- **Today / 7-Day Chart Toggle in Popover**:
+  - Added a **Today | 7 Days** toggle to the hero-pill stats popover so you can switch between the 24-hour hourly breakdown and a 7-day stacked bar chart (**Videos**, **Music**, **Shorts**).
+- **Live Popup Sync**:
+  - The popup's circular hero stats (`Today`, `Videos`, `Music`, `Shorts`) and controls now update live while the popup is open via `chrome.storage.onChanged`.
+
 ## [2.2.1] - 2026-12-18
 
 ### Fixed
