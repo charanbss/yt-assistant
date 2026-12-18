@@ -12,6 +12,9 @@
   const LAST_ACTIVE_OVERLAY_KEY = 'ytLastActiveOverlayMode';
   const FLOATING_POS_KEY = 'ytFloatingPos';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
+  const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
+  const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
+  const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -43,6 +46,7 @@
   const POPOVER_ID = 'yt-assist-popover';
   const BREAK_MODAL_ID = 'yt-assist-break-modal';
   const TOAST_ID = 'yt-assist-toast';
+  const PLAYER_COPY_ID = 'yt-assist-player-copy';
 
   let extensionEnabled = true;
   let hideShorts = false;
@@ -54,6 +58,9 @@
   let floatingPos = null;
   let suppressNextPillClick = false;
   let breakReminderMinutes = 60;
+  let totalBudgetMinutes = 0;
+  let shortsBudgetMinutes = 0;
+  let shortsCountBudget = 0;
   let isPopoverOpen = false;
   let hiddenInFullscreen = false;
 
@@ -1226,6 +1233,8 @@
     pill.querySelector('#yt-a-hero-day').textContent = formatShortDuration(today.totalMs);
     pill.querySelector('#yt-a-hero-sess').textContent = formatShortDuration(session.totalMs);
 
+    applyPillBudgetState(pill, today);
+
     const existingPop = document.getElementById(POPOVER_ID);
     if (!isPopoverOpen) {
       if (existingPop) {
@@ -1375,7 +1384,80 @@
     }
   }
 
+  function applyPillBudgetState(pill, today) {
+    const budgetClasses = [
+      'yt-assist-budget-total-warn',
+      'yt-assist-budget-total-over',
+      'yt-assist-budget-shorts-warn',
+      'yt-assist-budget-shorts-over',
+    ];
+    pill.classList.remove(...budgetClasses);
+
+    const totalLimitMs = totalBudgetMinutes > 0 ? totalBudgetMinutes * 60 * 1000 : 0;
+    const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
+    const totalRatio = totalLimitMs > 0 ? today.totalMs / totalLimitMs : 0;
+    const shortsTimeRatio = shortsLimitMs > 0 ? today.shortsMs / shortsLimitMs : 0;
+    const shortsCountRatio = shortsCountBudget > 0 ? today.shortsCount / shortsCountBudget : 0;
+    const shortsRatio = Math.max(shortsTimeRatio, shortsCountRatio);
+
+    if (shortsRatio >= 1) {
+      pill.classList.add('yt-assist-budget-shorts-over');
+    } else if (shortsRatio >= 0.8) {
+      pill.classList.add('yt-assist-budget-shorts-warn');
+    } else if (totalRatio >= 1) {
+      pill.classList.add('yt-assist-budget-total-over');
+    } else if (totalRatio >= 0.8) {
+      pill.classList.add('yt-assist-budget-total-warn');
+    }
+  }
+
+  function ensurePlayerCopyButton() {
+    const path = window.location.pathname;
+    const isMediaPage = path === '/watch' || path.startsWith('/shorts/');
+    let btn = document.getElementById(PLAYER_COPY_ID);
+
+    if (!extensionEnabled || !isMediaPage) {
+      if (btn) {
+        btn.remove();
+      }
+      return;
+    }
+
+    const player =
+      path.startsWith('/shorts/')
+        ? document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player, #shorts-player.html5-video-player, #shorts-player')
+        : document.querySelector('#movie_player.html5-video-player, ytd-watch-flexy .html5-video-player');
+
+    if (!player) {
+      return;
+    }
+
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = PLAYER_COPY_ID;
+      btn.className = 'yt-assist-player-copy';
+      btn.title = 'Copy clean link (Shift+click for timestamp)';
+      btn.setAttribute('aria-label', 'Copy clean YouTube link');
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        copyCleanLink(Boolean(e.shiftKey || e.altKey));
+      });
+    }
+
+    if (btn.parentElement !== player) {
+      player.appendChild(btn);
+    }
+  }
+
   function startTracking() {
+    ensurePlayerCopyButton();
     renderOverlay();
 
     if (tickTimer !== null) {
@@ -1452,6 +1534,9 @@
           renderOverlay();
         }
       }
+      if (isVisible) {
+        ensurePlayerCopyButton();
+      }
       if (Date.now() - lastFlushAt >= FLUSH_INTERVAL_MS) {
         flushUsage();
       }
@@ -1483,14 +1568,17 @@
       videoPausedAt = 0;
       markUserActive();
       reclassifyCurrentVisitAsMusicIfNeeded();
+      ensurePlayerCopyButton();
       renderOverlay();
     });
     window.addEventListener('yt-page-data-updated', () => {
       reclassifyCurrentVisitAsMusicIfNeeded();
+      ensurePlayerCopyButton();
       renderOverlay();
     });
     window.addEventListener('yt-player-updated', () => {
       reclassifyCurrentVisitAsMusicIfNeeded();
+      ensurePlayerCopyButton();
       renderOverlay();
     });
 
@@ -1634,10 +1722,10 @@
     const { url, timestampSec } = buildCleanYouTubeUrl(withTimestamp);
     copyTextToClipboard(url)
       .then(() => {
-        showToast(timestampSec ? `Clean link copied (${formatDuration(Number(timestampSec) * 1000)})` : 'Clean link copied');
+        showToast(timestampSec ? `Clean Link Copied (${formatDuration(Number(timestampSec) * 1000)})` : 'Clean Link Copied');
       })
       .catch(() => {
-        showToast('Could not copy link');
+        showToast('Could Not Copy Link');
       });
   }
 
@@ -1653,14 +1741,15 @@
         });
       }
       renderOverlay();
-      showToast('Overlay hidden (tracking active)');
+      showToast('Overlay Hidden (Tracking Active)');
     } else {
       overlayMode = lastActiveOverlayMode === 'floating' ? 'floating' : 'masthead';
       if (chrome.runtime && chrome.runtime.id) {
         chrome.storage.local.set({ [OVERLAY_MODE_KEY]: overlayMode });
       }
       renderOverlay();
-      showToast(`Overlay shown (${overlayMode})`);
+      const modeLabel = overlayMode === 'floating' ? 'Floating' : 'Masthead';
+      showToast(`Overlay Shown (${modeLabel})`);
     }
   }
 
@@ -1719,6 +1808,9 @@
             LAST_ACTIVE_OVERLAY_KEY,
             FLOATING_POS_KEY,
             BREAK_MINUTES_KEY,
+            TOTAL_BUDGET_KEY,
+            SHORTS_BUDGET_KEY,
+            SHORTS_COUNT_BUDGET_KEY,
             BREAK_STATE_KEY,
             LAST_TICK_AT_KEY,
             LAST_RESET_AT_KEY,
@@ -1744,6 +1836,15 @@
             }
             if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
               breakReminderMinutes = Number(localRes[BREAK_MINUTES_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)) {
+              totalBudgetMinutes = Number(localRes[TOTAL_BUDGET_KEY]) || 0;
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_BUDGET_KEY)) {
+              shortsBudgetMinutes = Number(localRes[SHORTS_BUDGET_KEY]) || 0;
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)) {
+              shortsCountBudget = Number(localRes[SHORTS_COUNT_BUDGET_KEY]) || 0;
             }
             hourlyUsage = migrateLegacyDaysIfNeeded(localRes);
             currentSession = localRes[CURRENT_SESSION_KEY] || null;
@@ -1885,6 +1986,18 @@
                 }
                 if (changes[BREAK_MINUTES_KEY]) {
                   breakReminderMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
+                }
+                if (changes[TOTAL_BUDGET_KEY]) {
+                  totalBudgetMinutes = Number(changes[TOTAL_BUDGET_KEY].newValue ?? 0);
+                  renderOverlay();
+                }
+                if (changes[SHORTS_BUDGET_KEY]) {
+                  shortsBudgetMinutes = Number(changes[SHORTS_BUDGET_KEY].newValue ?? 0);
+                  renderOverlay();
+                }
+                if (changes[SHORTS_COUNT_BUDGET_KEY]) {
+                  shortsCountBudget = Number(changes[SHORTS_COUNT_BUDGET_KEY].newValue ?? 0);
+                  renderOverlay();
                 }
               });
             }

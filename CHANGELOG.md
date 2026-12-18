@@ -2,6 +2,16 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.4.0] - 2026-12-18
+
+### Added & Improved
+- **Daily Total & Shorts Budgets**:
+  - Added configurable **Total time**, **Shorts time**, and **Shorts count** daily budget selectors in the popup (`chrome.storage.local`), updating live without requiring a page reload and included in Export/Import backups.
+  - Added distinct, subtle passive visual indicators on both the hero pill and the popup's circular hero rings when approaching (`>= 80%`) or reaching (`>= 100%`) a budget: warm amber/orange for **Total**, and a distinct slightly more intense coral-amber tint for **Shorts** (never harsh solid red, blending cleanly with the glassy full-screen and masthead UI).
+- **Hover Player Clean-Link Copy Button**:
+  - Added a small, subtle glassy link-copy button (`top-left` of the video player) that appears only on mouse hover in regular/small, theater, full-screen, and Shorts players.
+  - Clicking copies a tracking-free canonical YouTube URL; **Shift+click** (or `Alt+click`) includes the current playback timestamp (`&t=...s`), matching `Alt+C` / `Alt+Shift+C`.
+
 ## [2.3.0] - 2026-12-18
 
 ### Added & Improved

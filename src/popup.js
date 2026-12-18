@@ -15,6 +15,9 @@
   const DAY_START_HOUR_KEY = 'ytDayStartHour';
   const OVERLAY_MODE_KEY = 'ytOverlayMode';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
+  const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
+  const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
+  const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -33,7 +36,13 @@
   const hideShortsCheckbox = document.getElementById('hide-shorts-checkbox');
   const dayStartSelect = document.getElementById('day-start-select');
   const breakSelect = document.getElementById('break-select');
+  const totalBudgetSelect = document.getElementById('total-budget-select');
+  const shortsBudgetSelect = document.getElementById('shorts-budget-select');
+  const shortsCountBudgetSelect = document.getElementById('shorts-count-budget-select');
+  const heroTotalCircle = document.getElementById('hero-total-circle');
+  const heroShortsCircle = document.getElementById('hero-shorts-circle');
   const popTodayTotal = document.getElementById('pop-today-total');
+  const popTodayTotalSub = document.getElementById('pop-today-total-sub');
   const popTodayVideos = document.getElementById('pop-today-videos');
   const popTodayVideosCount = document.getElementById('pop-today-videos-count');
   const popTodayMusic = document.getElementById('pop-today-music');
@@ -64,6 +73,9 @@
   let savedOverlayMode = 'masthead';
   let savedDayStartHour = 9;
   let savedBreakMinutes = 60;
+  let savedTotalBudgetMinutes = 0;
+  let savedShortsBudgetMinutes = 0;
+  let savedShortsCountBudget = 0;
   let savedTheme = 'auto';
   let cachedHourlyUsage = {};
   let activeYouTubeTabId = null;
@@ -202,12 +214,32 @@
       }
     }
     popTodayTotal.textContent = formatShortDuration(totalMs);
+    popTodayTotalSub.textContent =
+      savedTotalBudgetMinutes > 0 ? `/ ${formatShortDuration(savedTotalBudgetMinutes * 60 * 1000)}` : 'Total';
     popTodayVideos.textContent = formatShortDuration(videoMs);
     popTodayVideosCount.textContent = `${videosCount} watched`;
     popTodayMusic.textContent = formatShortDuration(musicMs);
     popTodayMusicCount.textContent = `${musicCount} watched`;
     popTodayShorts.textContent = formatShortDuration(shortsMs);
-    popTodayShortsCount.textContent = `${shortsCount} watched`;
+    if (savedShortsCountBudget > 0) {
+      popTodayShortsCount.textContent = `${shortsCount} / ${savedShortsCountBudget}`;
+    } else if (savedShortsBudgetMinutes > 0) {
+      popTodayShortsCount.textContent = `${shortsCount} · /${formatShortDuration(savedShortsBudgetMinutes * 60 * 1000)}`;
+    } else {
+      popTodayShortsCount.textContent = `${shortsCount} watched`;
+    }
+
+    const totalBudgetMs = savedTotalBudgetMinutes * 60 * 1000;
+    const totalRatio = totalBudgetMs > 0 ? totalMs / totalBudgetMs : 0;
+    heroTotalCircle.classList.toggle('budget-warn', totalBudgetMs > 0 && totalRatio >= 0.8 && totalRatio < 1);
+    heroTotalCircle.classList.toggle('budget-over', totalBudgetMs > 0 && totalRatio >= 1);
+
+    const shortsBudgetMs = savedShortsBudgetMinutes * 60 * 1000;
+    const shortsTimeRatio = shortsBudgetMs > 0 ? shortsMs / shortsBudgetMs : 0;
+    const shortsCountRatio = savedShortsCountBudget > 0 ? shortsCount / savedShortsCountBudget : 0;
+    const shortsRatio = Math.max(shortsTimeRatio, shortsCountRatio);
+    heroShortsCircle.classList.toggle('budget-warn', shortsRatio >= 0.8 && shortsRatio < 1);
+    heroShortsCircle.classList.toggle('budget-over', shortsRatio >= 1);
   }
 
   function showBanner() {
@@ -269,7 +301,7 @@
   });
 
   chrome.storage.local.get(
-    [HOURLY_USAGE_KEY, DAY_START_HOUR_KEY, OVERLAY_MODE_KEY, BREAK_MINUTES_KEY],
+    [HOURLY_USAGE_KEY, DAY_START_HOUR_KEY, OVERLAY_MODE_KEY, BREAK_MINUTES_KEY, TOTAL_BUDGET_KEY, SHORTS_BUDGET_KEY, SHORTS_COUNT_BUDGET_KEY],
     (localRes) => {
       if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
         savedDayStartHour = Number(localRes[DAY_START_HOUR_KEY]);
@@ -280,10 +312,22 @@
       if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
         savedBreakMinutes = Number(localRes[BREAK_MINUTES_KEY]);
       }
+      if (Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)) {
+        savedTotalBudgetMinutes = Number(localRes[TOTAL_BUDGET_KEY]) || 0;
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_BUDGET_KEY)) {
+        savedShortsBudgetMinutes = Number(localRes[SHORTS_BUDGET_KEY]) || 0;
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)) {
+        savedShortsCountBudget = Number(localRes[SHORTS_COUNT_BUDGET_KEY]) || 0;
+      }
       cachedHourlyUsage = localRes[HOURLY_USAGE_KEY] || {};
 
       dayStartSelect.value = String(savedDayStartHour);
       breakSelect.value = String(savedBreakMinutes);
+      totalBudgetSelect.value = String(savedTotalBudgetMinutes);
+      shortsBudgetSelect.value = String(savedShortsBudgetMinutes);
+      shortsCountBudgetSelect.value = String(savedShortsCountBudget);
       updateOverlayUI(savedOverlayMode);
       updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
     }
@@ -308,6 +352,21 @@
         if (changes[BREAK_MINUTES_KEY]) {
           savedBreakMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
           breakSelect.value = String(savedBreakMinutes);
+        }
+        if (changes[TOTAL_BUDGET_KEY]) {
+          savedTotalBudgetMinutes = Number(changes[TOTAL_BUDGET_KEY].newValue ?? 0);
+          totalBudgetSelect.value = String(savedTotalBudgetMinutes);
+          updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+        }
+        if (changes[SHORTS_BUDGET_KEY]) {
+          savedShortsBudgetMinutes = Number(changes[SHORTS_BUDGET_KEY].newValue ?? 0);
+          shortsBudgetSelect.value = String(savedShortsBudgetMinutes);
+          updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+        }
+        if (changes[SHORTS_COUNT_BUDGET_KEY]) {
+          savedShortsCountBudget = Number(changes[SHORTS_COUNT_BUDGET_KEY].newValue ?? 0);
+          shortsCountBudgetSelect.value = String(savedShortsCountBudget);
+          updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
         }
       } else if (area === 'sync') {
         if (changes[HIDE_SHORTS_KEY]) {
@@ -378,6 +437,33 @@
     if (nextMin !== savedBreakMinutes) {
       savedBreakMinutes = nextMin;
       chrome.storage.local.set({ [BREAK_MINUTES_KEY]: nextMin });
+    }
+  });
+
+  totalBudgetSelect.addEventListener('change', () => {
+    const nextMin = Number(totalBudgetSelect.value);
+    if (nextMin !== savedTotalBudgetMinutes) {
+      savedTotalBudgetMinutes = nextMin;
+      updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+      chrome.storage.local.set({ [TOTAL_BUDGET_KEY]: nextMin });
+    }
+  });
+
+  shortsBudgetSelect.addEventListener('change', () => {
+    const nextMin = Number(shortsBudgetSelect.value);
+    if (nextMin !== savedShortsBudgetMinutes) {
+      savedShortsBudgetMinutes = nextMin;
+      updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+      chrome.storage.local.set({ [SHORTS_BUDGET_KEY]: nextMin });
+    }
+  });
+
+  shortsCountBudgetSelect.addEventListener('change', () => {
+    const nextCount = Number(shortsCountBudgetSelect.value);
+    if (nextCount !== savedShortsCountBudget) {
+      savedShortsCountBudget = nextCount;
+      updateTodaySummary(cachedHourlyUsage, savedDayStartHour);
+      chrome.storage.local.set({ [SHORTS_COUNT_BUDGET_KEY]: nextCount });
     }
   });
 
@@ -521,7 +607,7 @@
     return {
       schemaVersion: 3,
       app: 'YT Assistant',
-      appVersion: manifest ? manifest.version : '2.3.0',
+      appVersion: manifest ? manifest.version : '2.4.0',
       exportedAt: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
       dayStartHour: startHour,
@@ -542,6 +628,15 @@
         breakReminderMinutes: Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)
           ? Number(localRes[BREAK_MINUTES_KEY])
           : savedBreakMinutes,
+        totalBudgetMinutes: Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)
+          ? Number(localRes[TOTAL_BUDGET_KEY])
+          : savedTotalBudgetMinutes,
+        shortsBudgetMinutes: Object.prototype.hasOwnProperty.call(localRes, SHORTS_BUDGET_KEY)
+          ? Number(localRes[SHORTS_BUDGET_KEY])
+          : savedShortsBudgetMinutes,
+        shortsCountBudget: Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)
+          ? Number(localRes[SHORTS_COUNT_BUDGET_KEY])
+          : savedShortsCountBudget,
         dayStartHour: startHour,
       },
       summary: {
@@ -569,6 +664,9 @@
         BREAK_STATE_KEY,
         OVERLAY_MODE_KEY,
         BREAK_MINUTES_KEY,
+        TOTAL_BUDGET_KEY,
+        SHORTS_BUDGET_KEY,
+        SHORTS_COUNT_BUDGET_KEY,
       ],
       (localRes) => {
         chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, AUTO_EXPAND_KEY, HIDE_SHORTS_KEY, THEME_KEY], (syncRes) => {
@@ -665,6 +763,21 @@
               savedBreakMinutes = Number(parsed.settings.breakReminderMinutes);
               breakSelect.value = String(savedBreakMinutes);
               localUpdate[BREAK_MINUTES_KEY] = savedBreakMinutes;
+            }
+            if (Number.isFinite(Number(parsed.settings.totalBudgetMinutes))) {
+              savedTotalBudgetMinutes = Number(parsed.settings.totalBudgetMinutes);
+              totalBudgetSelect.value = String(savedTotalBudgetMinutes);
+              localUpdate[TOTAL_BUDGET_KEY] = savedTotalBudgetMinutes;
+            }
+            if (Number.isFinite(Number(parsed.settings.shortsBudgetMinutes))) {
+              savedShortsBudgetMinutes = Number(parsed.settings.shortsBudgetMinutes);
+              shortsBudgetSelect.value = String(savedShortsBudgetMinutes);
+              localUpdate[SHORTS_BUDGET_KEY] = savedShortsBudgetMinutes;
+            }
+            if (Number.isFinite(Number(parsed.settings.shortsCountBudget))) {
+              savedShortsCountBudget = Number(parsed.settings.shortsCountBudget);
+              shortsCountBudgetSelect.value = String(savedShortsCountBudget);
+              localUpdate[SHORTS_COUNT_BUDGET_KEY] = savedShortsCountBudget;
             }
           } else if (Number.isInteger(Number(parsed.dayStartHour))) {
             savedDayStartHour = Number(parsed.dayStartHour);

@@ -26,11 +26,11 @@
 
     <section class="hero-grid" aria-label="Today's usage summary">
       <div class="hero-item">
-        <div class="hero-circle hero-total">
+        <div id="hero-total-circle" class="hero-circle hero-total">
           <strong id="pop-today-total" class="hero-value">0s</strong>
           <span class="hero-label">Today</span>
         </div>
-        <span class="hero-sub">Total</span>
+        <span id="pop-today-total-sub" class="hero-sub">Total</span>
       </div>
       <div class="hero-item">
         <div class="hero-circle hero-videos">
@@ -47,7 +47,7 @@
         <span id="pop-today-music-count" class="hero-sub">0 watched</span>
       </div>
       <div class="hero-item">
-        <div class="hero-circle hero-shorts">
+        <div id="hero-shorts-circle" class="hero-circle hero-shorts">
           <strong id="pop-today-shorts" class="hero-value">0s</strong>
           <span class="hero-label">Shorts</span>
         </div>
@@ -111,6 +111,51 @@
                 <option value="60">1 hour</option>
                 <option value="90">1.5 hours</option>
                 <option value="120">2 hours</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="triple-select-grid">
+          <div class="field">
+            <label for="total-budget-select" class="field-label">Total time</label>
+            <div class="select-wrap">
+              <select id="total-budget-select" class="select-input" aria-label="Total daily budget">
+                <option value="0">Off</option>
+                <option value="30">30 min</option>
+                <option value="60">1 hour</option>
+                <option value="90">1.5 hours</option>
+                <option value="120">2 hours</option>
+                <option value="180">3 hours</option>
+                <option value="240">4 hours</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="shorts-budget-select" class="field-label">Shorts time</label>
+            <div class="select-wrap">
+              <select id="shorts-budget-select" class="select-input" aria-label="Shorts daily time budget">
+                <option value="0">Off</option>
+                <option value="10">10 min</option>
+                <option value="15">15 min</option>
+                <option value="20">20 min</option>
+                <option value="30">30 min</option>
+                <option value="45">45 min</option>
+                <option value="60">1 hour</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="shorts-count-budget-select" class="field-label">Shorts count</label>
+            <div class="select-wrap">
+              <select id="shorts-count-budget-select" class="select-input" aria-label="Shorts daily count budget">
+                <option value="0">Off</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
               </select>
             </div>
           </div>
