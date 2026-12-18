@@ -2,6 +2,12 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.5.2] - 2026-12-19
+
+### Fixed & Changed
+- **Fixed Persistent Reload & Reset Banners**: Added global `[hidden] { display: none !important; }` in `src/popup.css` so the **Reload / Later** banner and **Reset / Continue** confirmation box stay completely hidden until triggered (and dismiss cleanly when clicking **Later** or **Cancel**).
+- **New Glassy Extension Icon**: Updated `icon16.png`, `icon48.png`, and `icon128.png` to a modern glassy blue-indigo squircle matching the redesigned popup theme.
+
 ## [2.5.1] - 2026-12-19
 
 ### Improved & Added
