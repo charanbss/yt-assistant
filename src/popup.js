@@ -15,6 +15,11 @@
   const DAY_START_HOUR_KEY = 'ytDayStartHour';
   const OVERLAY_MODE_KEY = 'ytOverlayMode';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
+  const CUSTOM_BREAK_TASKS_KEY = 'ytCustomBreakTasks';
+  const SPEED_VIDEO_KEY = 'ytSpeedVideo';
+  const SPEED_MUSIC_KEY = 'ytSpeedMusic';
+  const SPEED_SHORTS_KEY = 'ytSpeedShorts';
+  const MAX_CUSTOM_BREAK_TASKS = 5;
   const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
@@ -27,6 +32,17 @@
   const THEMES = ['auto', 'dark', 'light'];
 
   const powerBtn = document.getElementById('power-btn');
+  const pageToggleBtn = document.getElementById('page-toggle-btn');
+  const pageBackBtn = document.getElementById('page-back-btn');
+  const pageMain = document.getElementById('page-main');
+  const pageExtras = document.getElementById('page-extras');
+  const speedVideoInput = document.getElementById('speed-video-input');
+  const speedMusicInput = document.getElementById('speed-music-input');
+  const speedShortsInput = document.getElementById('speed-shorts-input');
+  const customTasksCount = document.getElementById('custom-tasks-count');
+  const customTaskInput = document.getElementById('custom-task-input');
+  const customTaskAddBtn = document.getElementById('custom-task-add-btn');
+  const customTasksList = document.getElementById('custom-tasks-list');
   const extStatusSub = document.getElementById('ext-status-sub');
   const settingsGroup = document.getElementById('settings-group');
   const modeButtons = Array.from(document.querySelectorAll('.seg-btn'));
@@ -73,6 +89,11 @@
   let savedOverlayMode = 'masthead';
   let savedDayStartHour = 9;
   let savedBreakMinutes = 60;
+  let savedCustomBreakTasks = [];
+  let savedSpeedVideo = 1;
+  let savedSpeedMusic = 1;
+  let savedSpeedShorts = 1;
+  let activePage = 'main'; // 'main' | 'extras'
   let savedTotalBudgetMinutes = 0;
   let savedShortsBudgetMinutes = 0;
   let savedShortsCountBudget = 0;
@@ -253,6 +274,88 @@
     applyBanner.hidden = false;
   }
 
+  function normalizeCustomTasks(raw) {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    const out = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') {
+        continue;
+      }
+      const trimmed = item.trim().slice(0, 120);
+      if (trimmed) {
+        out.push(trimmed);
+      }
+      if (out.length >= MAX_CUSTOM_BREAK_TASKS) {
+        break;
+      }
+    }
+    return out;
+  }
+
+  function normalizeSpeed(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) {
+      return 1;
+    }
+    return Math.round(Math.min(4, Math.max(0.25, num)) * 100) / 100;
+  }
+
+  function setPopupPage(page) {
+    activePage = page === 'extras' ? 'extras' : 'main';
+    if (pageMain && pageExtras) {
+      pageMain.hidden = activePage !== 'main';
+      pageExtras.hidden = activePage !== 'extras';
+    }
+    if (pageToggleBtn) {
+      pageToggleBtn.classList.toggle('active', activePage === 'extras');
+      pageToggleBtn.setAttribute('aria-pressed', String(activePage === 'extras'));
+    }
+  }
+
+  function updateTaskAddButtonState() {
+    if (!customTaskAddBtn || !customTaskInput) {
+      return;
+    }
+    const atLimit = savedCustomBreakTasks.length >= MAX_CUSTOM_BREAK_TASKS;
+    customTaskInput.disabled = atLimit;
+    customTaskInput.placeholder = atLimit ? 'Limit reached (5 / 5)' : 'Add a movement task...';
+    customTaskAddBtn.disabled = atLimit || !customTaskInput.value.trim();
+  }
+
+  function renderCustomTasks() {
+    if (!customTasksList || !customTasksCount) {
+      return;
+    }
+    customTasksCount.textContent = `${savedCustomBreakTasks.length} / ${MAX_CUSTOM_BREAK_TASKS}`;
+    customTasksList.textContent = '';
+    savedCustomBreakTasks.forEach((task, idx) => {
+      const li = document.createElement('li');
+      li.className = 'task-item';
+
+      const span = document.createElement('span');
+      span.className = 'task-text';
+      span.textContent = task;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'task-remove-btn';
+      btn.setAttribute('aria-label', `Remove task: ${task}`);
+      btn.textContent = '×';
+      btn.addEventListener('click', () => {
+        savedCustomBreakTasks = savedCustomBreakTasks.filter((_, i) => i !== idx);
+        chrome.storage.local.set({ [CUSTOM_BREAK_TASKS_KEY]: savedCustomBreakTasks });
+        renderCustomTasks();
+      });
+
+      li.appendChild(span);
+      li.appendChild(btn);
+      customTasksList.appendChild(li);
+    });
+    updateTaskAddButtonState();
+  }
+
   function closeResetBox() {
     resetStep = 0;
     resetBox.hidden = true;
@@ -301,7 +404,19 @@
   });
 
   chrome.storage.local.get(
-    [HOURLY_USAGE_KEY, DAY_START_HOUR_KEY, OVERLAY_MODE_KEY, BREAK_MINUTES_KEY, TOTAL_BUDGET_KEY, SHORTS_BUDGET_KEY, SHORTS_COUNT_BUDGET_KEY],
+    [
+      HOURLY_USAGE_KEY,
+      DAY_START_HOUR_KEY,
+      OVERLAY_MODE_KEY,
+      BREAK_MINUTES_KEY,
+      CUSTOM_BREAK_TASKS_KEY,
+      SPEED_VIDEO_KEY,
+      SPEED_MUSIC_KEY,
+      SPEED_SHORTS_KEY,
+      TOTAL_BUDGET_KEY,
+      SHORTS_BUDGET_KEY,
+      SHORTS_COUNT_BUDGET_KEY,
+    ],
     (localRes) => {
       if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
         savedDayStartHour = Number(localRes[DAY_START_HOUR_KEY]);
@@ -311,6 +426,18 @@
       }
       if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
         savedBreakMinutes = Number(localRes[BREAK_MINUTES_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, CUSTOM_BREAK_TASKS_KEY)) {
+        savedCustomBreakTasks = normalizeCustomTasks(localRes[CUSTOM_BREAK_TASKS_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, SPEED_VIDEO_KEY)) {
+        savedSpeedVideo = normalizeSpeed(localRes[SPEED_VIDEO_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, SPEED_MUSIC_KEY)) {
+        savedSpeedMusic = normalizeSpeed(localRes[SPEED_MUSIC_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, SPEED_SHORTS_KEY)) {
+        savedSpeedShorts = normalizeSpeed(localRes[SPEED_SHORTS_KEY]);
       }
       if (Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)) {
         savedTotalBudgetMinutes = Number(localRes[TOTAL_BUDGET_KEY]) || 0;
@@ -325,6 +452,16 @@
 
       dayStartSelect.value = String(savedDayStartHour);
       breakSelect.value = String(savedBreakMinutes);
+      if (speedVideoInput) {
+        speedVideoInput.value = String(savedSpeedVideo);
+      }
+      if (speedMusicInput) {
+        speedMusicInput.value = String(savedSpeedMusic);
+      }
+      if (speedShortsInput) {
+        speedShortsInput.value = String(savedSpeedShorts);
+      }
+      renderCustomTasks();
       totalBudgetSelect.value = String(savedTotalBudgetMinutes);
       shortsBudgetSelect.value = String(savedShortsBudgetMinutes);
       shortsCountBudgetSelect.value = String(savedShortsCountBudget);
@@ -352,6 +489,28 @@
         if (changes[BREAK_MINUTES_KEY]) {
           savedBreakMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
           breakSelect.value = String(savedBreakMinutes);
+        }
+        if (changes[CUSTOM_BREAK_TASKS_KEY]) {
+          savedCustomBreakTasks = normalizeCustomTasks(changes[CUSTOM_BREAK_TASKS_KEY].newValue);
+          renderCustomTasks();
+        }
+        if (changes[SPEED_VIDEO_KEY]) {
+          savedSpeedVideo = normalizeSpeed(changes[SPEED_VIDEO_KEY].newValue);
+          if (speedVideoInput) {
+            speedVideoInput.value = String(savedSpeedVideo);
+          }
+        }
+        if (changes[SPEED_MUSIC_KEY]) {
+          savedSpeedMusic = normalizeSpeed(changes[SPEED_MUSIC_KEY].newValue);
+          if (speedMusicInput) {
+            speedMusicInput.value = String(savedSpeedMusic);
+          }
+        }
+        if (changes[SPEED_SHORTS_KEY]) {
+          savedSpeedShorts = normalizeSpeed(changes[SPEED_SHORTS_KEY].newValue);
+          if (speedShortsInput) {
+            speedShortsInput.value = String(savedSpeedShorts);
+          }
         }
         if (changes[TOTAL_BUDGET_KEY]) {
           savedTotalBudgetMinutes = Number(changes[TOTAL_BUDGET_KEY].newValue ?? 0);
@@ -628,6 +787,18 @@
         breakReminderMinutes: Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)
           ? Number(localRes[BREAK_MINUTES_KEY])
           : savedBreakMinutes,
+        customBreakTasks: Object.prototype.hasOwnProperty.call(localRes, CUSTOM_BREAK_TASKS_KEY)
+          ? normalizeCustomTasks(localRes[CUSTOM_BREAK_TASKS_KEY])
+          : savedCustomBreakTasks,
+        speedVideo: Object.prototype.hasOwnProperty.call(localRes, SPEED_VIDEO_KEY)
+          ? normalizeSpeed(localRes[SPEED_VIDEO_KEY])
+          : savedSpeedVideo,
+        speedMusic: Object.prototype.hasOwnProperty.call(localRes, SPEED_MUSIC_KEY)
+          ? normalizeSpeed(localRes[SPEED_MUSIC_KEY])
+          : savedSpeedMusic,
+        speedShorts: Object.prototype.hasOwnProperty.call(localRes, SPEED_SHORTS_KEY)
+          ? normalizeSpeed(localRes[SPEED_SHORTS_KEY])
+          : savedSpeedShorts,
         totalBudgetMinutes: Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)
           ? Number(localRes[TOTAL_BUDGET_KEY])
           : savedTotalBudgetMinutes,
@@ -764,6 +935,32 @@
               breakSelect.value = String(savedBreakMinutes);
               localUpdate[BREAK_MINUTES_KEY] = savedBreakMinutes;
             }
+            if (Array.isArray(parsed.settings.customBreakTasks)) {
+              savedCustomBreakTasks = normalizeCustomTasks(parsed.settings.customBreakTasks);
+              renderCustomTasks();
+              localUpdate[CUSTOM_BREAK_TASKS_KEY] = savedCustomBreakTasks;
+            }
+            if (Number.isFinite(Number(parsed.settings.speedVideo))) {
+              savedSpeedVideo = normalizeSpeed(parsed.settings.speedVideo);
+              if (speedVideoInput) {
+                speedVideoInput.value = String(savedSpeedVideo);
+              }
+              localUpdate[SPEED_VIDEO_KEY] = savedSpeedVideo;
+            }
+            if (Number.isFinite(Number(parsed.settings.speedMusic))) {
+              savedSpeedMusic = normalizeSpeed(parsed.settings.speedMusic);
+              if (speedMusicInput) {
+                speedMusicInput.value = String(savedSpeedMusic);
+              }
+              localUpdate[SPEED_MUSIC_KEY] = savedSpeedMusic;
+            }
+            if (Number.isFinite(Number(parsed.settings.speedShorts))) {
+              savedSpeedShorts = normalizeSpeed(parsed.settings.speedShorts);
+              if (speedShortsInput) {
+                speedShortsInput.value = String(savedSpeedShorts);
+              }
+              localUpdate[SPEED_SHORTS_KEY] = savedSpeedShorts;
+            }
             if (Number.isFinite(Number(parsed.settings.totalBudgetMinutes))) {
               savedTotalBudgetMinutes = Number(parsed.settings.totalBudgetMinutes);
               totalBudgetSelect.value = String(savedTotalBudgetMinutes);
@@ -857,6 +1054,62 @@
       });
     }
   });
+
+  if (pageToggleBtn) {
+    pageToggleBtn.addEventListener('click', () => {
+      setPopupPage(activePage === 'extras' ? 'main' : 'extras');
+    });
+  }
+
+  if (pageBackBtn) {
+    pageBackBtn.addEventListener('click', () => setPopupPage('main'));
+  }
+
+  function bindSpeedInput(inputEl, key, setter) {
+    if (!inputEl) {
+      return;
+    }
+    const commit = () => {
+      const normalized = normalizeSpeed(inputEl.value);
+      inputEl.value = String(normalized);
+      setter(normalized);
+      chrome.storage.local.set({ [key]: normalized });
+    };
+    inputEl.addEventListener('change', commit);
+    inputEl.addEventListener('blur', commit);
+  }
+
+  bindSpeedInput(speedVideoInput, SPEED_VIDEO_KEY, (v) => { savedSpeedVideo = v; });
+  bindSpeedInput(speedMusicInput, SPEED_MUSIC_KEY, (v) => { savedSpeedMusic = v; });
+  bindSpeedInput(speedShortsInput, SPEED_SHORTS_KEY, (v) => { savedSpeedShorts = v; });
+
+  function addCustomTask() {
+    if (!customTaskInput || savedCustomBreakTasks.length >= MAX_CUSTOM_BREAK_TASKS) {
+      return;
+    }
+    const text = customTaskInput.value.trim().slice(0, 120);
+    if (!text) {
+      return;
+    }
+    savedCustomBreakTasks = [...savedCustomBreakTasks, text].slice(0, MAX_CUSTOM_BREAK_TASKS);
+    customTaskInput.value = '';
+    chrome.storage.local.set({ [CUSTOM_BREAK_TASKS_KEY]: savedCustomBreakTasks });
+    renderCustomTasks();
+  }
+
+  if (customTaskInput) {
+    customTaskInput.addEventListener('input', updateTaskAddButtonState);
+    customTaskInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCustomTask();
+      }
+    });
+  }
+
+  if (customTaskAddBtn) {
+    customTaskAddBtn.addEventListener('click', addCustomTask);
+  }
 
   dismissBtn.addEventListener('click', () => {
     applyBanner.hidden = true;

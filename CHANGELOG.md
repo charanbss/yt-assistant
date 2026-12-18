@@ -2,6 +2,21 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.5.0] - 2026-12-19
+
+### Added & Improved
+- **Dedicated `Tasks & Speed` Sub-Page in Popup**:
+  - Added a clean icon button in the popup header (beside the power toggle) to switch to a separate **Tasks & Speed** page (`← Back` returns to the main overview), keeping the primary popup minimal and uncluttered.
+- **Custom Movement Break Tasks (Up to 5)**:
+  - Add and remove up to **5** custom movement tasks (`ytCustomBreakTasks`) while keeping all **10 built-in tasks** intact.
+  - Break reminders pick randomly from the combined pool (built-in + custom tasks), with live sync across open YouTube tabs and full Export/Import backup support.
+- **Smart Playback Speed per Media Type**:
+  - Set default playback speeds via numerical entry (`0.25×` – `4×`, step `0.05`) separately for **Videos** (`ytSpeedVideo`), **Music** (`ytSpeedMusic`), and **Shorts** (`ytSpeedShorts`).
+  - Applies automatically when entering a video, music video, or Short (and immediately when changed in the popup) without overriding manual speed changes on the current video. Included in Export/Import backups.
+
+### Fixed
+- **Full-Screen Copy Button Overlap**: Fixed `positionPlayerCopyButton()` in `src/tracker.js` to detect the actual `#yt-assist-pill` and visible `#yt-assist-popover` elements (and recalculate on `fullscreenchange` and overlay renders) so the hover Copy Link button never overlaps the full-screen pill or stats popover.
+
 ## [2.4.1] - 2026-12-19
 
 ### Improved

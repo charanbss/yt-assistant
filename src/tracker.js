@@ -12,6 +12,11 @@
   const LAST_ACTIVE_OVERLAY_KEY = 'ytLastActiveOverlayMode';
   const FLOATING_POS_KEY = 'ytFloatingPos';
   const BREAK_MINUTES_KEY = 'ytBreakReminderMinutes';
+  const CUSTOM_BREAK_TASKS_KEY = 'ytCustomBreakTasks';
+  const SPEED_VIDEO_KEY = 'ytSpeedVideo';
+  const SPEED_MUSIC_KEY = 'ytSpeedMusic';
+  const SPEED_SHORTS_KEY = 'ytSpeedShorts';
+  const MAX_CUSTOM_BREAK_TASKS = 5;
   const TOTAL_BUDGET_KEY = 'ytTotalBudgetMinutes';
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
@@ -58,6 +63,11 @@
   let floatingPos = null;
   let suppressNextPillClick = false;
   let breakReminderMinutes = 60;
+  let customBreakTasks = [];
+  let speedVideo = 1;
+  let speedMusic = 1;
+  let speedShorts = 1;
+  let lastSpeedAppliedKey = '';
   let totalBudgetMinutes = 0;
   let shortsBudgetMinutes = 0;
   let shortsCountBudget = 0;
@@ -732,16 +742,82 @@
     }
   }
 
+  function normalizeCustomTasks(raw) {
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    const out = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') {
+        continue;
+      }
+      const trimmed = item.trim().slice(0, 120);
+      if (trimmed) {
+        out.push(trimmed);
+      }
+      if (out.length >= MAX_CUSTOM_BREAK_TASKS) {
+        break;
+      }
+    }
+    return out;
+  }
+
+  function normalizeSpeed(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) {
+      return 1;
+    }
+    return Math.round(Math.min(4, Math.max(0.25, num)) * 100) / 100;
+  }
+
+  function getActiveMediaVideoElement(surface) {
+    if (surface === 'shorts') {
+      return (
+        document.querySelector('ytd-reel-video-renderer[is-active] video') ||
+        document.querySelector('#shorts-player video')
+      );
+    }
+    return (
+      document.querySelector('#movie_player video') ||
+      document.querySelector('ytd-watch-flexy video')
+    );
+  }
+
+  function applySmartPlaybackSpeed(force = false) {
+    if (!extensionEnabled) {
+      return;
+    }
+    const surface = getSurfaceType();
+    if (surface !== 'video' && surface !== 'music' && surface !== 'shorts') {
+      return;
+    }
+    const targetSpeed =
+      surface === 'shorts' ? speedShorts : surface === 'music' ? speedMusic : speedVideo;
+    const mediaKey = `${window.location.pathname}${window.location.search}|${surface}`;
+    if (!force && lastSpeedAppliedKey === mediaKey) {
+      return;
+    }
+    const videoEl = getActiveMediaVideoElement(surface);
+    if (!videoEl) {
+      return;
+    }
+    if (Math.abs(videoEl.playbackRate - targetSpeed) > 0.009) {
+      videoEl.playbackRate = targetSpeed;
+    }
+    lastSpeedAppliedKey = mediaKey;
+  }
+
   function pickRandomBreakTask() {
-    if (BREAK_TASKS.length === 0) {
+    const pool = [...BREAK_TASKS, ...customBreakTasks];
+    if (pool.length === 0) {
       return '';
     }
-    let idx = Math.floor(Math.random() * BREAK_TASKS.length);
-    if (BREAK_TASKS.length > 1 && idx === lastBreakTaskIdx) {
-      idx = (idx + 1 + Math.floor(Math.random() * (BREAK_TASKS.length - 1))) % BREAK_TASKS.length;
+    let idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === lastBreakTaskIdx) {
+      idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
     }
     lastBreakTaskIdx = idx;
-    return BREAK_TASKS[idx];
+    return pool[idx];
   }
 
   function triggerBreakModal(elapsedMs) {
@@ -1656,6 +1732,7 @@
           recordMediaVisitIfNew();
         }
         reclassifyCurrentVisitAsMusicIfNeeded();
+        applySmartPlaybackSpeed(false);
         const surface = getSurfaceType();
 
         if (surface === 'video' || surface === 'music') {
@@ -1736,8 +1813,10 @@
     window.addEventListener('beforeunload', removeTabFromRegistry);
     window.addEventListener('yt-navigate-finish', () => {
       videoPausedAt = 0;
+      lastSpeedAppliedKey = '';
       markUserActive();
       reclassifyCurrentVisitAsMusicIfNeeded();
+      applySmartPlaybackSpeed(false);
       ensurePlayerCopyButton();
       renderOverlay();
     });
@@ -1978,6 +2057,10 @@
             LAST_ACTIVE_OVERLAY_KEY,
             FLOATING_POS_KEY,
             BREAK_MINUTES_KEY,
+            CUSTOM_BREAK_TASKS_KEY,
+            SPEED_VIDEO_KEY,
+            SPEED_MUSIC_KEY,
+            SPEED_SHORTS_KEY,
             TOTAL_BUDGET_KEY,
             SHORTS_BUDGET_KEY,
             SHORTS_COUNT_BUDGET_KEY,
@@ -2006,6 +2089,18 @@
             }
             if (Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)) {
               breakReminderMinutes = Number(localRes[BREAK_MINUTES_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, CUSTOM_BREAK_TASKS_KEY)) {
+              customBreakTasks = normalizeCustomTasks(localRes[CUSTOM_BREAK_TASKS_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, SPEED_VIDEO_KEY)) {
+              speedVideo = normalizeSpeed(localRes[SPEED_VIDEO_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, SPEED_MUSIC_KEY)) {
+              speedMusic = normalizeSpeed(localRes[SPEED_MUSIC_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, SPEED_SHORTS_KEY)) {
+              speedShorts = normalizeSpeed(localRes[SPEED_SHORTS_KEY]);
             }
             if (Object.prototype.hasOwnProperty.call(localRes, TOTAL_BUDGET_KEY)) {
               totalBudgetMinutes = Number(localRes[TOTAL_BUDGET_KEY]) || 0;
@@ -2156,6 +2251,21 @@
                 }
                 if (changes[BREAK_MINUTES_KEY]) {
                   breakReminderMinutes = Number(changes[BREAK_MINUTES_KEY].newValue ?? 60);
+                }
+                if (changes[CUSTOM_BREAK_TASKS_KEY]) {
+                  customBreakTasks = normalizeCustomTasks(changes[CUSTOM_BREAK_TASKS_KEY].newValue);
+                }
+                if (changes[SPEED_VIDEO_KEY]) {
+                  speedVideo = normalizeSpeed(changes[SPEED_VIDEO_KEY].newValue);
+                  applySmartPlaybackSpeed(true);
+                }
+                if (changes[SPEED_MUSIC_KEY]) {
+                  speedMusic = normalizeSpeed(changes[SPEED_MUSIC_KEY].newValue);
+                  applySmartPlaybackSpeed(true);
+                }
+                if (changes[SPEED_SHORTS_KEY]) {
+                  speedShorts = normalizeSpeed(changes[SPEED_SHORTS_KEY].newValue);
+                  applySmartPlaybackSpeed(true);
                 }
                 if (changes[TOTAL_BUDGET_KEY]) {
                   totalBudgetMinutes = Number(changes[TOTAL_BUDGET_KEY].newValue ?? 0);
