@@ -497,6 +497,18 @@ input:checked + .slider::before {
   padding: 0 11px 10px;
 }
 
+.accordion-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.accordion-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 /* Inputs & Selects */
 .dual-select-grid {
   display: grid;

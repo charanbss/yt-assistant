@@ -209,18 +209,6 @@
 
       <!-- Tasks Tab -->
       <div id="tab-tasks" class="tab-panel" hidden>
-        <section class="card">
-          <div class="tasks-header-row">
-            <span class="field-label">Custom tasks</span>
-            <span id="custom-tasks-count" class="count-pill">0 / 5</span>
-          </div>
-          <div class="task-add-row">
-            <input type="text" id="custom-task-input" class="text-input" maxlength="120" placeholder="Add a movement task…" aria-label="New custom break task" />
-            <button type="button" id="custom-task-add-btn" class="btn-primary task-add-btn" disabled>Add</button>
-          </div>
-          <ul id="custom-tasks-list" class="task-list" aria-label="Custom break tasks"></ul>
-        </section>
-
         <details class="card accordion">
           <summary class="accordion-summary">
             <span>Built-in tasks (10)</span>
@@ -228,6 +216,23 @@
           </summary>
           <div class="accordion-body">
             <ul id="builtin-tasks-list" class="builtin-list" aria-label="Built-in movement tasks"></ul>
+          </div>
+        </details>
+
+        <details class="card accordion" open>
+          <summary class="accordion-summary">
+            <span class="accordion-title-group">
+              <span>Custom tasks</span>
+              <span id="custom-tasks-count" class="count-pill">0 / 5</span>
+            </span>
+            <span class="chevron" aria-hidden="true"></span>
+          </summary>
+          <div class="accordion-body accordion-stack">
+            <div class="task-add-row">
+              <input type="text" id="custom-task-input" class="text-input" maxlength="120" placeholder="Add a movement task…" aria-label="New custom break task" />
+              <button type="button" id="custom-task-add-btn" class="btn-primary task-add-btn" disabled>Add</button>
+            </div>
+            <ul id="custom-tasks-list" class="task-list" aria-label="Custom break tasks"></ul>
           </div>
         </details>
       </div>

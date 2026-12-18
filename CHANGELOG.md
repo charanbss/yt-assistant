@@ -2,6 +2,13 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.5.3] - 2026-12-19
+
+### Improved & Added
+- **Live Expand Description**: Toggling **Expand description** now applies live via `chrome.storage.onChanged` with no reload prompt required.
+- **Collapsible Tasks Tab Order**: Moved **Built-in tasks (10)** to the top of the **Tasks** tab (collapsible, closed by default) and made **Custom tasks** collapsible as well.
+- **Tiered Budget Reminder Toasts**: Added milestone toasts for **Total time**, **Shorts time**, and **Shorts count** at **50%** (halfway), **80%** (20% left), **90%** (10% left), and **100%** (reached) — firing only the highest reached milestone once per day per limit to avoid spam.
+
 ## [2.5.2] - 2026-12-19
 
 ### Fixed & Changed

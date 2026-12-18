@@ -758,6 +758,18 @@
         initObservers();
         scheduleSync();
       });
+      if (chrome.storage && chrome.storage.onChanged) {
+        chrome.storage.onChanged.addListener((changes, area) => {
+          if (area !== 'sync' || !changes[AUTO_EXPAND_KEY]) {
+            return;
+          }
+          autoExpandDesc = Boolean(changes[AUTO_EXPAND_KEY].newValue);
+          if (autoExpandDesc) {
+            descriptionExpandedForUrl = '';
+            scheduleSync();
+          }
+        });
+      }
     } catch {
       extensionEnabled = true;
       currentMode = 'suggestions';

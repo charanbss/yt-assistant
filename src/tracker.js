@@ -1504,41 +1504,71 @@
     const totalLimitMs = totalBudgetMinutes > 0 ? totalBudgetMinutes * 60 * 1000 : 0;
     const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
 
-    const checks = [];
+    const categories = [];
     if (totalLimitMs > 0) {
       const ratio = today.totalMs / totalLimitMs;
-      if (ratio >= 0.9 && ratio < 1) {
-        checks.push({
-          key: `${todayKey}:total:${totalBudgetMinutes}`,
-          msg: `Total budget: ${formatShortDuration(Math.max(1000, totalLimitMs - today.totalMs))} left`,
-        });
-      }
+      const leftMs = Math.max(1000, totalLimitMs - today.totalMs);
+      categories.push({
+        baseKey: `${todayKey}:total:${totalBudgetMinutes}`,
+        ratio,
+        milestones: [
+          { id: '100', threshold: 1, msg: 'Total daily budget reached' },
+          { id: '90', threshold: 0.9, msg: `Total budget almost up · ${formatShortDuration(leftMs)} left` },
+          { id: '80', threshold: 0.8, msg: `Total budget · ${formatShortDuration(leftMs)} left` },
+          { id: '50', threshold: 0.5, msg: `Total budget halfway · ${formatShortDuration(leftMs)} left` },
+        ],
+      });
     }
     if (shortsLimitMs > 0) {
       const ratio = today.shortsMs / shortsLimitMs;
-      if (ratio >= 0.9 && ratio < 1) {
-        checks.push({
-          key: `${todayKey}:shortsTime:${shortsBudgetMinutes}`,
-          msg: `Shorts budget: ${formatShortDuration(Math.max(1000, shortsLimitMs - today.shortsMs))} left`,
-        });
-      }
+      const leftMs = Math.max(1000, shortsLimitMs - today.shortsMs);
+      categories.push({
+        baseKey: `${todayKey}:shortsTime:${shortsBudgetMinutes}`,
+        ratio,
+        milestones: [
+          { id: '100', threshold: 1, msg: 'Shorts time budget reached' },
+          { id: '90', threshold: 0.9, msg: `Shorts budget almost up · ${formatShortDuration(leftMs)} left` },
+          { id: '80', threshold: 0.8, msg: `Shorts budget · ${formatShortDuration(leftMs)} left` },
+          { id: '50', threshold: 0.5, msg: `Shorts budget halfway · ${formatShortDuration(leftMs)} left` },
+        ],
+      });
     }
     if (shortsCountBudget > 0) {
       const ratio = today.shortsCount / shortsCountBudget;
-      if (ratio >= 0.9 && ratio < 1) {
-        const left = Math.max(1, shortsCountBudget - today.shortsCount);
-        checks.push({
-          key: `${todayKey}:shortsCount:${shortsCountBudget}`,
-          msg: `Shorts count budget: ${left} left`,
-        });
-      }
+      const left = Math.max(1, shortsCountBudget - today.shortsCount);
+      categories.push({
+        baseKey: `${todayKey}:shortsCount:${shortsCountBudget}`,
+        ratio,
+        milestones: [
+          { id: '100', threshold: 1, msg: 'Shorts count budget reached' },
+          { id: '90', threshold: 0.9, msg: `Shorts count almost up · ${left} left` },
+          { id: '80', threshold: 0.8, msg: `Shorts count · ${left} left` },
+          { id: '50', threshold: 0.5, msg: `Shorts count halfway · ${left} left` },
+        ],
+      });
     }
 
-    for (const item of checks) {
-      if (!notified[item.key]) {
-        markBudgetToastNotified(item.key);
-        showToast(item.msg);
-        break; // Show one clean toast at a time; others fire on next tick
+    for (const cat of categories) {
+      // Find the highest milestone already reached; mark lower ones notified so we never spam.
+      let triggered = false;
+      for (const m of cat.milestones) {
+        if (cat.ratio >= m.threshold) {
+          const key = `${cat.baseKey}:${m.id}`;
+          if (!triggered) {
+            if (!notified[key]) {
+              markBudgetToastNotified(key);
+              showToast(m.msg);
+              triggered = true;
+            } else {
+              break; // Highest reached milestone was already shown
+            }
+          } else {
+            markBudgetToastNotified(key);
+          }
+        }
+      }
+      if (triggered) {
+        break; // Show at most one toast per tick
       }
     }
   }

@@ -659,9 +659,7 @@
     const nextAutoExpand = autoExpandCheckbox.checked;
     if (nextAutoExpand !== savedAutoExpand) {
       savedAutoExpand = nextAutoExpand;
-      chrome.storage.sync.set({ [AUTO_EXPAND_KEY]: nextAutoExpand }, () => {
-        showBanner();
-      });
+      chrome.storage.sync.set({ [AUTO_EXPAND_KEY]: nextAutoExpand });
     }
   });
 
