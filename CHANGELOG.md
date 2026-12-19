@@ -2,6 +2,16 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.10.0] - 2026-12-19
+
+### Improved & Changed
+- **Glassy Aligned Stats Popover**:
+  - Removed the micro progress bars that disrupted horizontal row alignment.
+  - Redesigned the popover stats into a single, intuitive 3-column comparison table (**Metric | Session | Today**) with perfectly aligned tabular numbers, subtle hairline row dividers, an emphasized **Total** summary row, and frosted glassy light/dark styling matching the popup.
+
+### Fixed
+- **Copy-Link Timeout Sync**: Synced `/watch` fade-out timing directly to YouTube's `.ytp-autohide` class (`.html5-video-player:hover:not(.ytp-autohide)`) so the Copy Link button never disappears early, and extended the `#shorts-player` stillness timeout to `3.5s`.
+
 ## [2.9.1] - 2026-12-19
 
 ### Fixed

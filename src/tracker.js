@@ -952,11 +952,11 @@
     let pop = document.getElementById(POPOVER_ID);
     if (
       pop &&
-      (!pop.querySelector('#yt-a-sess-music') ||
+      (!pop.querySelector('.yt-assist-table') ||
+        !pop.querySelector('#yt-a-sess-music') ||
         !pop.querySelector('#yt-a-surface-badge') ||
         !pop.querySelector('#yt-a-chart-tabs') ||
-        !pop.querySelector('#yt-a-streak-badge') ||
-        !pop.querySelector('#yt-a-bar-total'))
+        !pop.querySelector('#yt-a-streak-badge'))
     ) {
       pop.remove();
       pop = null;
@@ -975,24 +975,36 @@
           </div>
           <button type="button" class="yt-assist-pop-close" id="yt-assist-pop-close" aria-label="Close">✕</button>
         </div>
-        <div class="yt-assist-grid">
-          <div class="yt-assist-col">
-            <div class="yt-assist-col-title">Current Session</div>
-            <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-sess-total">0s</strong></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot video"></i>Videos</span><strong id="yt-a-sess-video">0s</strong></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot music"></i>Music</span><strong id="yt-a-sess-music">0s</strong></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot shorts"></i>Shorts</span><strong id="yt-a-sess-shorts">0s</strong></div>
-            <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-sess-browse">0s</strong></div>
+        <div class="yt-assist-table" role="table" aria-label="Session and daily usage">
+          <div class="yt-assist-table-head" role="row">
+            <span role="columnheader"></span>
+            <span role="columnheader">Session</span>
+            <span role="columnheader">Today</span>
           </div>
-          <div class="yt-assist-col">
-            <div class="yt-assist-col-title">Today</div>
-            <div class="yt-assist-stat"><span>Total</span><strong id="yt-a-day-total">0s</strong></div>
-            <div class="yt-assist-micro-bar total" id="yt-a-bar-total" hidden><i></i></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot video"></i>Videos</span><strong id="yt-a-day-video">0s</strong></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot music"></i>Music</span><strong id="yt-a-day-music">0s</strong></div>
-            <div class="yt-assist-stat"><span class="yt-assist-stat-label"><i class="yt-assist-legend-dot shorts"></i>Shorts</span><strong id="yt-a-day-shorts">0s</strong></div>
-            <div class="yt-assist-micro-bar shorts" id="yt-a-bar-shorts" hidden><i></i></div>
-            <div class="yt-assist-stat"><span>Browsing</span><strong id="yt-a-day-browse">0s</strong></div>
+          <div class="yt-assist-table-row is-total" role="row">
+            <span class="yt-assist-row-label" role="rowheader">Total</span>
+            <strong id="yt-a-sess-total" role="cell">0s</strong>
+            <strong id="yt-a-day-total" role="cell">0s</strong>
+          </div>
+          <div class="yt-assist-table-row" role="row">
+            <span class="yt-assist-row-label" role="rowheader"><i class="yt-assist-legend-dot video"></i>Videos</span>
+            <strong id="yt-a-sess-video" role="cell">0s</strong>
+            <strong id="yt-a-day-video" role="cell">0s</strong>
+          </div>
+          <div class="yt-assist-table-row" role="row">
+            <span class="yt-assist-row-label" role="rowheader"><i class="yt-assist-legend-dot music"></i>Music</span>
+            <strong id="yt-a-sess-music" role="cell">0s</strong>
+            <strong id="yt-a-day-music" role="cell">0s</strong>
+          </div>
+          <div class="yt-assist-table-row" role="row">
+            <span class="yt-assist-row-label" role="rowheader"><i class="yt-assist-legend-dot shorts"></i>Shorts</span>
+            <strong id="yt-a-sess-shorts" role="cell">0s</strong>
+            <strong id="yt-a-day-shorts" role="cell">0s</strong>
+          </div>
+          <div class="yt-assist-table-row" role="row">
+            <span class="yt-assist-row-label" role="rowheader">Browsing</span>
+            <strong id="yt-a-sess-browse" role="cell">0s</strong>
+            <strong id="yt-a-day-browse" role="cell">0s</strong>
           </div>
         </div>
         <div class="yt-assist-chart-wrap">
@@ -1600,35 +1612,6 @@
       }
     }
 
-    const totalBar = pop.querySelector('#yt-a-bar-total');
-    if (totalBar) {
-      const totalLimitMs = totalBudgetMinutes > 0 ? totalBudgetMinutes * 60 * 1000 : 0;
-      if (totalLimitMs > 0) {
-        const pct = Math.min(100, Math.round((today.totalMs / totalLimitMs) * 100));
-        totalBar.hidden = false;
-        totalBar.querySelector('i').style.width = `${pct}%`;
-        totalBar.classList.toggle('over', today.totalMs >= totalLimitMs);
-      } else {
-        totalBar.hidden = true;
-      }
-    }
-
-    const shortsBar = pop.querySelector('#yt-a-bar-shorts');
-    if (shortsBar) {
-      const shortsLimitMs = shortsBudgetMinutes > 0 ? shortsBudgetMinutes * 60 * 1000 : 0;
-      const timeRatio = shortsLimitMs > 0 ? today.shortsMs / shortsLimitMs : 0;
-      const countRatio = shortsCountBudget > 0 ? today.shortsCount / shortsCountBudget : 0;
-      const maxRatio = Math.max(timeRatio, countRatio);
-      if (shortsLimitMs > 0 || shortsCountBudget > 0) {
-        const pct = Math.min(100, Math.round(maxRatio * 100));
-        shortsBar.hidden = false;
-        shortsBar.querySelector('i').style.width = `${pct}%`;
-        shortsBar.classList.toggle('over', maxRatio >= 1);
-      } else {
-        shortsBar.hidden = true;
-      }
-    }
-
     pop.querySelector('#yt-a-sess-total').textContent = formatDuration(session.totalMs);
     pop.querySelector('#yt-a-sess-video').textContent = `${formatDuration(session.videoMs)} (${session.videosCount})`;
     pop.querySelector('#yt-a-sess-music').textContent = `${formatDuration(session.musicMs)} (${session.musicCount})`;
@@ -2090,7 +2073,7 @@
         hideTimer = setTimeout(() => {
           delete player.dataset.ytCopyActive;
           hideTimer = null;
-        }, 2500);
+        }, 3500);
       };
 
       const markCopyActive = () => {
