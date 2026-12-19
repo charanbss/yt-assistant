@@ -58,14 +58,15 @@
     </section>
 
     <nav class="tab-bar" role="tablist" aria-label="Popup sections">
-      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="general">General</button>
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="layout">Layout</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="focus">Focus</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="limits">Limits</button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tasks">Tasks</button>
     </nav>
 
     <div id="settings-group" class="settings-group">
-      <!-- General Tab -->
-      <div id="tab-general" class="tab-panel">
+      <!-- Layout Tab -->
+      <div id="tab-layout" class="tab-panel">
         <section class="card">
           <div class="field">
             <span class="field-label">Sidebar</span>
@@ -87,6 +88,7 @@
         </section>
 
         <section class="card card-compact">
+          <span class="field-label">Clean feed</span>
           <div class="toggle-row">
             <span class="toggle-label">Expand description</span>
             <label class="switch" aria-label="Auto-expand description">
@@ -110,7 +112,13 @@
               <span class="slider"></span>
             </label>
           </div>
-          <div class="divider"></div>
+        </section>
+      </div>
+
+      <!-- Focus Tab -->
+      <div id="tab-focus" class="tab-panel" hidden>
+        <section class="card card-compact">
+          <span class="field-label">Shorts nudge</span>
           <div class="toggle-row">
             <span class="toggle-label">Nudge Before Shorts</span>
             <label class="switch" aria-label="Show a nudge overlay when entering Shorts">
@@ -121,6 +129,35 @@
           <div class="toggle-row inline-num-row">
             <label for="shorts-gate-seconds-input" class="field-sub-label">Auto-close (sec)</label>
             <input type="number" id="shorts-gate-seconds-input" class="num-input num-input-sm" min="1" max="60" step="1" value="4" aria-label="Nudge auto-close duration in seconds" />
+          </div>
+        </section>
+
+        <section class="card">
+          <span class="field-label">Playback</span>
+          <div class="toggle-row">
+            <span class="toggle-label">Keep Autoplay off</span>
+            <label class="switch" aria-label="Keep YouTube Autoplay turned off on watch pages">
+              <input type="checkbox" id="keep-autoplay-off-checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="field">
+            <span class="field-sub-label">Default speed (0.25× – 4×)</span>
+            <div class="triple-select-grid">
+              <div class="field">
+                <label for="speed-video-input" class="field-sub-label">Videos</label>
+                <input type="number" id="speed-video-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for videos" />
+              </div>
+              <div class="field">
+                <label for="speed-music-input" class="field-sub-label">Music</label>
+                <input type="number" id="speed-music-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for music videos" />
+              </div>
+              <div class="field">
+                <label for="speed-shorts-input" class="field-sub-label">Shorts</label>
+                <input type="number" id="speed-shorts-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for shorts" />
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -229,37 +266,14 @@
               <div class="field">
                 <label for="wind-down-start-select" class="field-sub-label">Starts</label>
                 <div class="select-wrap">
-                  <select id="wind-down-start-select" class="select-input" aria-label="Wind-down start hour"></select>
+                  <select id="wind-down-start-select" class="select-input" aria-label="Quiet Hours start hour"></select>
                 </div>
               </div>
               <div class="field">
                 <label for="wind-down-end-select" class="field-sub-label">Ends</label>
                 <div class="select-wrap">
-                  <select id="wind-down-end-select" class="select-input" aria-label="Wind-down end hour"></select>
+                  <select id="wind-down-end-select" class="select-input" aria-label="Quiet Hours end hour"></select>
                 </div>
-              </div>
-            </div>
-          </div>
-        </details>
-
-        <details class="card accordion">
-          <summary class="accordion-summary">
-            <span>Playback speed</span>
-            <span class="chevron" aria-hidden="true"></span>
-          </summary>
-          <div class="accordion-body">
-            <div class="triple-select-grid">
-              <div class="field">
-                <label for="speed-video-input" class="field-sub-label">Videos</label>
-                <input type="number" id="speed-video-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for videos" />
-              </div>
-              <div class="field">
-                <label for="speed-music-input" class="field-sub-label">Music</label>
-                <input type="number" id="speed-music-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for music videos" />
-              </div>
-              <div class="field">
-                <label for="speed-shorts-input" class="field-sub-label">Shorts</label>
-                <input type="number" id="speed-shorts-input" class="num-input" min="0.25" max="4" step="0.05" value="1" aria-label="Default speed for shorts" />
               </div>
             </div>
           </div>

@@ -2,6 +2,18 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.11.0] - 2026-12-19
+
+### Added & Improved
+- **Reorganized 4-Tab Popup**: Split popup controls into clear, purpose-driven tabs — **Layout** (Sidebar, Overlay, Clean feed), **Focus** (Nudge Before Shorts, Auto-close sec, Keep Autoplay off, Default playback speeds), **Limits** (Day starts, Break every, Daily budgets, Quiet Hours), and **Tasks** (Built-in & Custom break tasks).
+- **Inline Popover Shortcut Cheat Sheet (`?`)**: Added a compact `?` button beside `✕` in the stats popover header that toggles a 2-column glassy keycap reference for all shortcuts and pill gestures.
+- **Smooth Popover Entrance, `Esc`, & `Alt+P`**: Added a subtle `160ms` fade/scale entrance animation, `Esc` to close the cheat sheet/popover, and **`Alt+P`** to toggle the popover from anywhere on YouTube.
+- **Keep Autoplay Off Toggle**: New live toggle (`ytKeepAutoplayOff`) inside **Focus → Playback** (included in Export/Import backups) that keeps YouTube's Autoplay toggle off on `/watch`.
+- **Zen Mode (`Alt+F`)**: New shortcut that hides `#secondary`, `#below`, `#comments`, and end-screen cards on `/watch` while keeping full player controls intact.
+
+### Maintenance
+- **GitHub Actions Deprecation Fix**: Replaced `softprops/action-gh-release@v2` (Node.js 20 warning) with native `gh release create` in `.github/workflows/release.yml`, automatically applying release titles and `--latest`.
+
 ## [2.10.0] - 2026-12-19
 
 ### Improved & Changed

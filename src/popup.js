@@ -26,6 +26,7 @@
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
   const SHORTS_GATE_SECONDS_KEY = 'ytShortsGateSeconds';
+  const KEEP_AUTOPLAY_OFF_KEY = 'ytKeepAutoplayOff';
   const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
   const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
   const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
@@ -54,7 +55,8 @@
   const powerBtn = document.getElementById('power-btn');
   const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
   const tabPanels = {
-    general: document.getElementById('tab-general'),
+    layout: document.getElementById('tab-layout'),
+    focus: document.getElementById('tab-focus'),
     limits: document.getElementById('tab-limits'),
     tasks: document.getElementById('tab-tasks'),
   };
@@ -76,6 +78,7 @@
   const hideFundraiserCheckbox = document.getElementById('hide-fundraiser-checkbox');
   const shortsGateCheckbox = document.getElementById('shorts-gate-checkbox');
   const shortsGateSecondsInput = document.getElementById('shorts-gate-seconds-input');
+  const keepAutoplayOffCheckbox = document.getElementById('keep-autoplay-off-checkbox');
   const windDownCheckbox = document.getElementById('wind-down-checkbox');
   const windDownGrayscaleCheckbox = document.getElementById('wind-down-grayscale-checkbox');
   const windDownStartSelect = document.getElementById('wind-down-start-select');
@@ -130,6 +133,7 @@
   let savedShortsCountBudget = 0;
   let savedShortsGateEnabled = false;
   let savedShortsGateSeconds = 4;
+  let savedKeepAutoplayOff = false;
   let savedWindDownEnabled = false;
   let savedWindDownGrayscale = false;
   let savedWindDownStartHour = 23;
@@ -347,7 +351,7 @@
   }
 
   function setActiveTab(tabName) {
-    const target = Object.prototype.hasOwnProperty.call(tabPanels, tabName) ? tabName : 'general';
+    const target = Object.prototype.hasOwnProperty.call(tabPanels, tabName) ? tabName : 'layout';
     for (const btn of tabButtons) {
       const isSelected = btn.dataset.tab === target;
       btn.classList.toggle('active', isSelected);
@@ -550,6 +554,7 @@
       SHORTS_COUNT_BUDGET_KEY,
       SHORTS_GATE_KEY,
       SHORTS_GATE_SECONDS_KEY,
+      KEEP_AUTOPLAY_OFF_KEY,
       WIND_DOWN_ENABLED_KEY,
       WIND_DOWN_START_KEY,
       WIND_DOWN_END_KEY,
@@ -592,6 +597,9 @@
       if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
         savedShortsGateSeconds = normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY]);
       }
+      if (Object.prototype.hasOwnProperty.call(localRes, KEEP_AUTOPLAY_OFF_KEY)) {
+        savedKeepAutoplayOff = Boolean(localRes[KEEP_AUTOPLAY_OFF_KEY]);
+      }
       if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
         savedWindDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
       }
@@ -614,7 +622,17 @@
       if (shortsGateSecondsInput) {
         shortsGateSecondsInput.value = String(savedShortsGateSeconds);
       }
-      if (windDownCheckbox) {
+      if (keepAutoplayOffCheckbox) {
+        keepAutoplayOffCheckbox.checked = savedKeepAutoplayOff;
+      }
+      if (keepAutoplayOffCheckbox) {
+    keepAutoplayOffCheckbox.addEventListener('change', () => {
+      savedKeepAutoplayOff = keepAutoplayOffCheckbox.checked;
+      chrome.storage.local.set({ [KEEP_AUTOPLAY_OFF_KEY]: savedKeepAutoplayOff });
+    });
+  }
+
+  if (windDownCheckbox) {
         windDownCheckbox.checked = savedWindDownEnabled;
       }
       if (windDownGrayscaleCheckbox) {
@@ -707,9 +725,22 @@
             shortsGateSecondsInput.value = String(savedShortsGateSeconds);
           }
         }
+        if (changes[KEEP_AUTOPLAY_OFF_KEY]) {
+          savedKeepAutoplayOff = Boolean(changes[KEEP_AUTOPLAY_OFF_KEY].newValue);
+          if (keepAutoplayOffCheckbox) {
+            keepAutoplayOffCheckbox.checked = savedKeepAutoplayOff;
+          }
+        }
         if (changes[WIND_DOWN_ENABLED_KEY]) {
           savedWindDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);
-          if (windDownCheckbox) {
+          if (keepAutoplayOffCheckbox) {
+    keepAutoplayOffCheckbox.addEventListener('change', () => {
+      savedKeepAutoplayOff = keepAutoplayOffCheckbox.checked;
+      chrome.storage.local.set({ [KEEP_AUTOPLAY_OFF_KEY]: savedKeepAutoplayOff });
+    });
+  }
+
+  if (windDownCheckbox) {
             windDownCheckbox.checked = savedWindDownEnabled;
           }
         }
@@ -1042,6 +1073,9 @@
         shortsGateSeconds: Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)
           ? normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY])
           : savedShortsGateSeconds,
+        keepAutoplayOff: Object.prototype.hasOwnProperty.call(localRes, KEEP_AUTOPLAY_OFF_KEY)
+          ? Boolean(localRes[KEEP_AUTOPLAY_OFF_KEY])
+          : savedKeepAutoplayOff,
         windDownEnabled: Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)
           ? Boolean(localRes[WIND_DOWN_ENABLED_KEY])
           : savedWindDownEnabled,
@@ -1243,9 +1277,23 @@
               }
               localUpdate[SHORTS_GATE_SECONDS_KEY] = savedShortsGateSeconds;
             }
+            if (typeof parsed.settings.keepAutoplayOff === 'boolean') {
+              savedKeepAutoplayOff = parsed.settings.keepAutoplayOff;
+              if (keepAutoplayOffCheckbox) {
+                keepAutoplayOffCheckbox.checked = savedKeepAutoplayOff;
+              }
+              localUpdate[KEEP_AUTOPLAY_OFF_KEY] = savedKeepAutoplayOff;
+            }
             if (typeof parsed.settings.windDownEnabled === 'boolean') {
               savedWindDownEnabled = parsed.settings.windDownEnabled;
-              if (windDownCheckbox) {
+              if (keepAutoplayOffCheckbox) {
+    keepAutoplayOffCheckbox.addEventListener('change', () => {
+      savedKeepAutoplayOff = keepAutoplayOffCheckbox.checked;
+      chrome.storage.local.set({ [KEEP_AUTOPLAY_OFF_KEY]: savedKeepAutoplayOff });
+    });
+  }
+
+  if (windDownCheckbox) {
                 windDownCheckbox.checked = savedWindDownEnabled;
               }
               localUpdate[WIND_DOWN_ENABLED_KEY] = savedWindDownEnabled;
@@ -1416,6 +1464,13 @@
     };
     shortsGateSecondsInput.addEventListener('change', commitGateSeconds);
     shortsGateSecondsInput.addEventListener('blur', commitGateSeconds);
+  }
+
+  if (keepAutoplayOffCheckbox) {
+    keepAutoplayOffCheckbox.addEventListener('change', () => {
+      savedKeepAutoplayOff = keepAutoplayOffCheckbox.checked;
+      chrome.storage.local.set({ [KEEP_AUTOPLAY_OFF_KEY]: savedKeepAutoplayOff });
+    });
   }
 
   if (windDownCheckbox) {

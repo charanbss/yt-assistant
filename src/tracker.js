@@ -22,6 +22,7 @@
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
   const SHORTS_GATE_SECONDS_KEY = 'ytShortsGateSeconds';
+  const KEEP_AUTOPLAY_OFF_KEY = 'ytKeepAutoplayOff';
   const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
   const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
   const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
@@ -91,6 +92,9 @@
   let shortsCountBudget = 0;
   let shortsGateEnabled = false;
   let shortsGateSeconds = 4;
+  let keepAutoplayOff = false;
+  let zenMode = false;
+  let isShortcutsOpen = false;
   let windDownEnabled = false;
   let windDownStartHour = 23;
   let windDownEndHour = 7;
@@ -956,7 +960,8 @@
         !pop.querySelector('#yt-a-sess-music') ||
         !pop.querySelector('#yt-a-surface-badge') ||
         !pop.querySelector('#yt-a-chart-tabs') ||
-        !pop.querySelector('#yt-a-streak-badge'))
+        !pop.querySelector('#yt-a-streak-badge') ||
+        !pop.querySelector('#yt-assist-pop-help'))
     ) {
       pop.remove();
       pop = null;
@@ -973,7 +978,22 @@
             <span class="yt-assist-pop-badge streak" id="yt-a-streak-badge" hidden></span>
             <span class="yt-assist-pop-badge" id="yt-a-surface-badge" hidden>Music</span>
           </div>
-          <button type="button" class="yt-assist-pop-close" id="yt-assist-pop-close" aria-label="Close">✕</button>
+          <div class="yt-assist-pop-actions">
+            <button type="button" class="yt-assist-pop-help" id="yt-assist-pop-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" aria-expanded="false">?</button>
+            <button type="button" class="yt-assist-pop-close" id="yt-assist-pop-close" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="yt-assist-shortcuts" id="yt-a-shortcuts-panel" hidden>
+          <div class="yt-assist-sc-row"><kbd>Alt+1/2/3</kbd><span>Sidebar tabs</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+S</kbd><span>Cycle sidebar tab</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+O</kbd><span>Toggle overlay</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+P</kbd><span>Toggle popover</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+F</kbd><span>Zen mode</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+C</kbd><span>Copy clean link</span></div>
+          <div class="yt-assist-sc-row"><kbd>Alt+Shift+C</kbd><span>Copy with time</span></div>
+          <div class="yt-assist-sc-row"><kbd>Esc</kbd><span>Close popover</span></div>
+          <div class="yt-assist-sc-row"><kbd>Drag</kbd><span>Dock / float pill</span></div>
+          <div class="yt-assist-sc-row"><kbd>Dbl-click</kbd><span>Reset pill spot</span></div>
         </div>
         <div class="yt-assist-table" role="table" aria-label="Session and daily usage">
           <div class="yt-assist-table-head" role="row">
@@ -1029,7 +1049,21 @@
           <span id="yt-a-since">Tracking since today</span>
         </div>
       `;
+      pop.querySelector('#yt-assist-pop-help').addEventListener('click', (e) => {
+        e.stopPropagation();
+        isShortcutsOpen = !isShortcutsOpen;
+        const scPanel = pop.querySelector('#yt-a-shortcuts-panel');
+        const helpBtn = pop.querySelector('#yt-assist-pop-help');
+        if (scPanel) {
+          scPanel.hidden = !isShortcutsOpen;
+        }
+        if (helpBtn) {
+          helpBtn.classList.toggle('active', isShortcutsOpen);
+          helpBtn.setAttribute('aria-expanded', String(isShortcutsOpen));
+        }
+      });
       pop.querySelector('#yt-assist-pop-close').addEventListener('click', () => {
+        isShortcutsOpen = false;
         isPopoverOpen = false;
         renderOverlay();
       });
@@ -1587,6 +1621,16 @@
       positionPlayerCopyButton(copyBtn.parentElement, copyBtn);
     }
 
+    const scPanel = pop.querySelector('#yt-a-shortcuts-panel');
+    const helpBtn = pop.querySelector('#yt-assist-pop-help');
+    if (scPanel) {
+      scPanel.hidden = !isShortcutsOpen;
+    }
+    if (helpBtn) {
+      helpBtn.classList.toggle('active', isShortcutsOpen);
+      helpBtn.setAttribute('aria-expanded', String(isShortcutsOpen));
+    }
+
     const trends = getTrendStats(today.totalMs);
     pop.querySelector('#yt-assist-day-label').textContent = `From ${formatHourLabel(dayStartHour)}`;
     const streakBadge = pop.querySelector('#yt-a-streak-badge');
@@ -2142,6 +2186,9 @@
       const hasFocus = document.hasFocus();
       const isPlaying = isAnyVideoPlaying();
       checkShortsFrictionGate();
+      if (keepAutoplayOff) {
+        disableYouTubeAutoplay();
+      }
       const isRecentlyActive = now - lastInteractionAt < IDLE_STOP_MS;
       const isEligible = isPlaying || (isVisible && isRecentlyActive);
 
@@ -2242,6 +2289,9 @@
       reclassifyCurrentVisitAsMusicIfNeeded();
       applySmartPlaybackSpeed(false);
       checkShortsFrictionGate();
+      if (keepAutoplayOff) {
+        disableYouTubeAutoplay();
+      }
       ensurePlayerCopyButton();
       renderOverlay();
     });
@@ -2272,7 +2322,22 @@
     document.addEventListener(
       'keydown',
       (event) => {
-        if (!extensionEnabled || !event.altKey || event.ctrlKey || event.metaKey) {
+        if (!extensionEnabled) {
+          return;
+        }
+        if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          if (isPopoverOpen) {
+            event.preventDefault();
+            if (isShortcutsOpen) {
+              isShortcutsOpen = false;
+            } else {
+              isPopoverOpen = false;
+            }
+            renderOverlay();
+          }
+          return;
+        }
+        if (!event.altKey || event.ctrlKey || event.metaKey) {
           return;
         }
         if (isTypingTarget(event.target)) {
@@ -2282,6 +2347,29 @@
         if (key === 'o' && !event.shiftKey) {
           event.preventDefault();
           toggleOverlayShortcut();
+        } else if (key === 'p' && !event.shiftKey) {
+          event.preventDefault();
+          if (overlayMode === 'off' || (document.fullscreenElement && hiddenInFullscreen)) {
+            showToast('Overlay is hidden (Alt+O to show)');
+          } else {
+            isPopoverOpen = !isPopoverOpen;
+            if (!isPopoverOpen) {
+              isShortcutsOpen = false;
+            }
+            renderOverlay();
+          }
+        } else if (key === 'f' && !event.shiftKey) {
+          event.preventDefault();
+          zenMode = !zenMode;
+          const root = document.documentElement;
+          if (root) {
+            if (zenMode) {
+              root.dataset.ytZenMode = '1';
+            } else {
+              delete root.dataset.ytZenMode;
+            }
+          }
+          showToast(zenMode ? 'Zen mode on' : 'Zen mode off');
         } else if (key === 'c') {
           event.preventDefault();
           copyCleanLink(event.shiftKey);
@@ -2692,6 +2780,7 @@
             SHORTS_COUNT_BUDGET_KEY,
             SHORTS_GATE_KEY,
             SHORTS_GATE_SECONDS_KEY,
+            KEEP_AUTOPLAY_OFF_KEY,
             WIND_DOWN_ENABLED_KEY,
             WIND_DOWN_START_KEY,
             WIND_DOWN_END_KEY,
@@ -2748,6 +2837,12 @@
             }
             if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
               shortsGateSeconds = normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY]);
+            }
+            if (Object.prototype.hasOwnProperty.call(localRes, KEEP_AUTOPLAY_OFF_KEY)) {
+              keepAutoplayOff = Boolean(localRes[KEEP_AUTOPLAY_OFF_KEY]);
+              if (keepAutoplayOff) {
+                disableYouTubeAutoplay();
+              }
             }
             if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
               windDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
@@ -2946,6 +3041,12 @@
                 }
                 if (changes[SHORTS_GATE_SECONDS_KEY]) {
                   shortsGateSeconds = normalizeGateSeconds(changes[SHORTS_GATE_SECONDS_KEY].newValue);
+                }
+                if (changes[KEEP_AUTOPLAY_OFF_KEY]) {
+                  keepAutoplayOff = Boolean(changes[KEEP_AUTOPLAY_OFF_KEY].newValue);
+                  if (keepAutoplayOff) {
+                    disableYouTubeAutoplay();
+                  }
                 }
                 if (changes[WIND_DOWN_ENABLED_KEY]) {
                   windDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);

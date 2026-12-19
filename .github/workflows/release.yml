@@ -123,20 +123,21 @@ jobs:
             echo "has_notes=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish GitHub Release with notes
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.prep.outputs.has_notes == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.prep.outputs.tag }}
-          files: dist/yt-assistant-*.zip
-          body_path: release-notes.md
-          draft: false
-
-      - name: Publish GitHub Release with auto-generated notes
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && steps.prep.outputs.has_notes != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.prep.outputs.tag }}
-          files: dist/yt-assistant-*.zip
-          generate_release_notes: true
-          draft: false
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.prep.outputs.tag }}
+          HAS_NOTES: ${{ steps.prep.outputs.has_notes }}
+        run: |
+          if [ "${HAS_NOTES}" = "true" ]; then
+            gh release create "${TAG}" dist/yt-assistant-*.zip \
+              --title "${TAG} — YT Assistant" \
+              --notes-file release-notes.md \
+              --latest
+          else
+            gh release create "${TAG}" dist/yt-assistant-*.zip \
+              --title "${TAG} — YT Assistant" \
+              --generate-notes \
+              --latest
+          fi
