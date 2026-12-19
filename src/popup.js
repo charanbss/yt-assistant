@@ -6,6 +6,7 @@
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
   const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
   const HIDE_SHORTS_KEY = 'ytHideShorts';
+  const HIDE_FUNDRAISER_KEY = 'ytHideFundraiser';
   const THEME_KEY = 'ytPopupTheme';
 
   const HOURLY_USAGE_KEY = 'ytHourlyUsage';
@@ -72,6 +73,7 @@
   const themeButtons = Array.from(document.querySelectorAll('.theme-btn'));
   const autoExpandCheckbox = document.getElementById('auto-expand-checkbox');
   const hideShortsCheckbox = document.getElementById('hide-shorts-checkbox');
+  const hideFundraiserCheckbox = document.getElementById('hide-fundraiser-checkbox');
   const shortsGateCheckbox = document.getElementById('shorts-gate-checkbox');
   const shortsGateSecondsInput = document.getElementById('shorts-gate-seconds-input');
   const windDownCheckbox = document.getElementById('wind-down-checkbox');
@@ -115,6 +117,7 @@
   let savedMode = 'suggestions';
   let savedAutoExpand = true;
   let savedHideShorts = false;
+  let savedHideFundraiser = false;
   let savedOverlayMode = 'masthead';
   let savedDayStartHour = 9;
   let savedBreakMinutes = 60;
@@ -338,6 +341,11 @@
     return Math.round(Math.min(4, Math.max(0.25, num)) * 100) / 100;
   }
 
+  function normalizeGateSeconds(val) {
+    const num = Number(val);
+    return Number.isFinite(num) ? Math.min(60, Math.max(1, Math.round(num))) : 4;
+  }
+
   function setActiveTab(tabName) {
     const target = Object.prototype.hasOwnProperty.call(tabPanels, tabName) ? tabName : 'general';
     for (const btn of tabButtons) {
@@ -490,7 +498,7 @@
     }
   });
 
-  chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, HIDE_SHORTS_KEY, THEME_KEY], (result) => {
+  chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, HIDE_SHORTS_KEY, HIDE_FUNDRAISER_KEY, THEME_KEY], (result) => {
     savedExtEnabled = Object.prototype.hasOwnProperty.call(result, EXT_ENABLED_KEY)
       ? Boolean(result[EXT_ENABLED_KEY])
       : true;
@@ -511,12 +519,19 @@
       ? Boolean(result[HIDE_SHORTS_KEY])
       : false;
 
+    savedHideFundraiser = Object.prototype.hasOwnProperty.call(result, HIDE_FUNDRAISER_KEY)
+      ? Boolean(result[HIDE_FUNDRAISER_KEY])
+      : false;
+
     savedTheme = normalizeTheme(result[THEME_KEY]);
 
     updateExtEnabledUI(savedExtEnabled);
     updateModeUI(savedMode);
     autoExpandCheckbox.checked = savedAutoExpand;
     hideShortsCheckbox.checked = savedHideShorts;
+    if (hideFundraiserCheckbox) {
+      hideFundraiserCheckbox.checked = savedHideFundraiser;
+    }
     updateThemeUI(savedTheme);
   });
 
@@ -575,8 +590,7 @@
         savedShortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
       }
       if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
-        const s = Number(localRes[SHORTS_GATE_SECONDS_KEY]);
-        savedShortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+        savedShortsGateSeconds = normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY]);
       }
       if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
         savedWindDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
@@ -688,8 +702,7 @@
           }
         }
         if (changes[SHORTS_GATE_SECONDS_KEY]) {
-          const s = Number(changes[SHORTS_GATE_SECONDS_KEY].newValue);
-          savedShortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+          savedShortsGateSeconds = normalizeGateSeconds(changes[SHORTS_GATE_SECONDS_KEY].newValue);
           if (shortsGateSecondsInput) {
             shortsGateSecondsInput.value = String(savedShortsGateSeconds);
           }
@@ -732,6 +745,12 @@
         if (changes[HIDE_SHORTS_KEY]) {
           savedHideShorts = Boolean(changes[HIDE_SHORTS_KEY].newValue);
           hideShortsCheckbox.checked = savedHideShorts;
+        }
+        if (changes[HIDE_FUNDRAISER_KEY]) {
+          savedHideFundraiser = Boolean(changes[HIDE_FUNDRAISER_KEY].newValue);
+          if (hideFundraiserCheckbox) {
+            hideFundraiserCheckbox.checked = savedHideFundraiser;
+          }
         }
         if (changes[AUTO_EXPAND_KEY]) {
           savedAutoExpand = Boolean(changes[AUTO_EXPAND_KEY].newValue);
@@ -842,6 +861,13 @@
       chrome.storage.sync.set({ [HIDE_SHORTS_KEY]: nextHideShorts });
     }
   });
+
+  if (hideFundraiserCheckbox) {
+    hideFundraiserCheckbox.addEventListener('change', () => {
+      savedHideFundraiser = hideFundraiserCheckbox.checked;
+      chrome.storage.sync.set({ [HIDE_FUNDRAISER_KEY]: savedHideFundraiser });
+    });
+  }
 
   for (const btn of themeButtons) {
     btn.addEventListener('click', () => {
@@ -965,7 +991,7 @@
     return {
       schemaVersion: 3,
       app: 'YT Assistant',
-      appVersion: manifest ? manifest.version : '2.4.0',
+      appVersion: manifest ? manifest.version : '2.8.0',
       exportedAt: new Date().toISOString(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
       dayStartHour: startHour,
@@ -981,6 +1007,9 @@
         hideShorts: Object.prototype.hasOwnProperty.call(syncRes, HIDE_SHORTS_KEY)
           ? Boolean(syncRes[HIDE_SHORTS_KEY])
           : savedHideShorts,
+        hideFundraiser: Object.prototype.hasOwnProperty.call(syncRes, HIDE_FUNDRAISER_KEY)
+          ? Boolean(syncRes[HIDE_FUNDRAISER_KEY])
+          : savedHideFundraiser,
         popupTheme: normalizeTheme(syncRes[THEME_KEY] || savedTheme),
         overlayMode: normalizeOverlayMode(localRes[OVERLAY_MODE_KEY] || savedOverlayMode),
         breakReminderMinutes: Object.prototype.hasOwnProperty.call(localRes, BREAK_MINUTES_KEY)
@@ -1007,6 +1036,24 @@
         shortsCountBudget: Object.prototype.hasOwnProperty.call(localRes, SHORTS_COUNT_BUDGET_KEY)
           ? Number(localRes[SHORTS_COUNT_BUDGET_KEY])
           : savedShortsCountBudget,
+        shortsGateEnabled: Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_KEY)
+          ? Boolean(localRes[SHORTS_GATE_KEY])
+          : savedShortsGateEnabled,
+        shortsGateSeconds: Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)
+          ? normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY])
+          : savedShortsGateSeconds,
+        windDownEnabled: Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)
+          ? Boolean(localRes[WIND_DOWN_ENABLED_KEY])
+          : savedWindDownEnabled,
+        windDownStartHour: Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_START_KEY)
+          ? Number(localRes[WIND_DOWN_START_KEY])
+          : savedWindDownStartHour,
+        windDownEndHour: Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_END_KEY)
+          ? Number(localRes[WIND_DOWN_END_KEY])
+          : savedWindDownEndHour,
+        windDownGrayscale: Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_GRAYSCALE_KEY)
+          ? Boolean(localRes[WIND_DOWN_GRAYSCALE_KEY])
+          : savedWindDownGrayscale,
         dayStartHour: startHour,
       },
       summary: {
@@ -1175,6 +1222,55 @@
               shortsCountBudgetSelect.value = String(savedShortsCountBudget);
               localUpdate[SHORTS_COUNT_BUDGET_KEY] = savedShortsCountBudget;
             }
+            if (typeof parsed.settings.hideFundraiser === 'boolean') {
+              savedHideFundraiser = parsed.settings.hideFundraiser;
+              if (hideFundraiserCheckbox) {
+                hideFundraiserCheckbox.checked = savedHideFundraiser;
+              }
+              chrome.storage.sync.set({ [HIDE_FUNDRAISER_KEY]: savedHideFundraiser });
+            }
+            if (typeof parsed.settings.shortsGateEnabled === 'boolean') {
+              savedShortsGateEnabled = parsed.settings.shortsGateEnabled;
+              if (shortsGateCheckbox) {
+                shortsGateCheckbox.checked = savedShortsGateEnabled;
+              }
+              localUpdate[SHORTS_GATE_KEY] = savedShortsGateEnabled;
+            }
+            if (Number.isFinite(Number(parsed.settings.shortsGateSeconds))) {
+              savedShortsGateSeconds = normalizeGateSeconds(parsed.settings.shortsGateSeconds);
+              if (shortsGateSecondsInput) {
+                shortsGateSecondsInput.value = String(savedShortsGateSeconds);
+              }
+              localUpdate[SHORTS_GATE_SECONDS_KEY] = savedShortsGateSeconds;
+            }
+            if (typeof parsed.settings.windDownEnabled === 'boolean') {
+              savedWindDownEnabled = parsed.settings.windDownEnabled;
+              if (windDownCheckbox) {
+                windDownCheckbox.checked = savedWindDownEnabled;
+              }
+              localUpdate[WIND_DOWN_ENABLED_KEY] = savedWindDownEnabled;
+            }
+            if (Number.isInteger(Number(parsed.settings.windDownStartHour))) {
+              savedWindDownStartHour = Number(parsed.settings.windDownStartHour) % 24;
+              if (windDownStartSelect) {
+                windDownStartSelect.value = String(savedWindDownStartHour);
+              }
+              localUpdate[WIND_DOWN_START_KEY] = savedWindDownStartHour;
+            }
+            if (Number.isInteger(Number(parsed.settings.windDownEndHour))) {
+              savedWindDownEndHour = Number(parsed.settings.windDownEndHour) % 24;
+              if (windDownEndSelect) {
+                windDownEndSelect.value = String(savedWindDownEndHour);
+              }
+              localUpdate[WIND_DOWN_END_KEY] = savedWindDownEndHour;
+            }
+            if (typeof parsed.settings.windDownGrayscale === 'boolean') {
+              savedWindDownGrayscale = parsed.settings.windDownGrayscale;
+              if (windDownGrayscaleCheckbox) {
+                windDownGrayscaleCheckbox.checked = savedWindDownGrayscale;
+              }
+              localUpdate[WIND_DOWN_GRAYSCALE_KEY] = savedWindDownGrayscale;
+            }
           } else if (Number.isInteger(Number(parsed.dayStartHour))) {
             savedDayStartHour = Number(parsed.dayStartHour);
             dayStartSelect.value = String(savedDayStartHour);
@@ -1314,8 +1410,7 @@
 
   if (shortsGateSecondsInput) {
     const commitGateSeconds = () => {
-      const num = Number(shortsGateSecondsInput.value);
-      savedShortsGateSeconds = Number.isFinite(num) ? Math.min(60, Math.max(1, Math.round(num))) : 4;
+      savedShortsGateSeconds = normalizeGateSeconds(shortsGateSecondsInput.value);
       shortsGateSecondsInput.value = String(savedShortsGateSeconds);
       chrome.storage.local.set({ [SHORTS_GATE_SECONDS_KEY]: savedShortsGateSeconds });
     };

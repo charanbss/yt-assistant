@@ -5,6 +5,7 @@
   const MODE_KEY = 'ytSidebarMode';
   const LEGACY_ENABLED_KEY = 'ytCommentsSidebarEnabled';
   const AUTO_EXPAND_KEY = 'ytAutoExpandDesc';
+  const HIDE_FUNDRAISER_KEY = 'ytHideFundraiser';
   const MODES = ['suggestions', 'comments', 'ask'];
   const MODE_LABELS = {
     suggestions: 'Suggestions',
@@ -28,6 +29,7 @@
   let extensionEnabled = true;
   let currentMode = 'suggestions';
   let autoExpandDesc = true;
+  let hideFundraiser = false;
   let syncScheduled = false;
   let lastScrollDispatch = 0;
   let askTriggeredForUrl = '';
@@ -602,7 +604,23 @@
     }
   }
 
+  function applyHideFundraiser(enabled) {
+    const root = document.documentElement;
+    if (!root) {
+      return;
+    }
+    if (enabled) {
+      root.dataset.ytHideFundraiser = '1';
+    } else {
+      delete root.dataset.ytHideFundraiser;
+    }
+  }
+
   function ensureFundraiserSection(secondary, flexy) {
+    if (hideFundraiser) {
+      restoreFundraiser();
+      return;
+    }
     const shelf = findFundraiserShelf(flexy);
     if (!shelf || !secondary) {
       restoreFundraiser();
@@ -735,7 +753,7 @@
 
   function initStorage() {
     try {
-      chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY], (result) => {
+      chrome.storage.sync.get([EXT_ENABLED_KEY, MODE_KEY, LEGACY_ENABLED_KEY, AUTO_EXPAND_KEY, HIDE_FUNDRAISER_KEY], (result) => {
         extensionEnabled = Object.prototype.hasOwnProperty.call(result, EXT_ENABLED_KEY)
           ? Boolean(result[EXT_ENABLED_KEY])
           : true;
@@ -754,18 +772,29 @@
         autoExpandDesc = Object.prototype.hasOwnProperty.call(result, AUTO_EXPAND_KEY)
           ? Boolean(result[AUTO_EXPAND_KEY])
           : true;
+        hideFundraiser = Object.prototype.hasOwnProperty.call(result, HIDE_FUNDRAISER_KEY)
+          ? Boolean(result[HIDE_FUNDRAISER_KEY])
+          : false;
+        applyHideFundraiser(hideFundraiser);
 
         initObservers();
         scheduleSync();
       });
       if (chrome.storage && chrome.storage.onChanged) {
         chrome.storage.onChanged.addListener((changes, area) => {
-          if (area !== 'sync' || !changes[AUTO_EXPAND_KEY]) {
+          if (area !== 'sync') {
             return;
           }
-          autoExpandDesc = Boolean(changes[AUTO_EXPAND_KEY].newValue);
-          if (autoExpandDesc) {
-            descriptionExpandedForUrl = '';
+          if (changes[AUTO_EXPAND_KEY]) {
+            autoExpandDesc = Boolean(changes[AUTO_EXPAND_KEY].newValue);
+            if (autoExpandDesc) {
+              descriptionExpandedForUrl = '';
+              scheduleSync();
+            }
+          }
+          if (changes[HIDE_FUNDRAISER_KEY]) {
+            hideFundraiser = Boolean(changes[HIDE_FUNDRAISER_KEY].newValue);
+            applyHideFundraiser(hideFundraiser);
             scheduleSync();
           }
         });

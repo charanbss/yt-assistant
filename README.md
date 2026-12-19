@@ -1,6 +1,6 @@
 # YT Assistant
 
-**Version:** `2.7.0` · **Manifest V3** · **100% Local-Only**
+**Version:** `2.8.0` · **Manifest V3** · **100% Local-Only**
 
 A lightweight Chrome extension for `youtube.com` that upgrades the watch-page sidebar and tracks your **Videos**, **Music**, **Shorts**, and **Browsing** time with minimal, glassy UI.
 

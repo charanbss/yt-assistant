@@ -60,6 +60,15 @@
   const SHORTS_GATE_ID = 'yt-assist-shorts-gate';
   const TOAST_ID = 'yt-assist-toast';
   const PLAYER_COPY_ID = 'yt-assist-player-copy';
+  const COPY_LINK_SVG =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
+  const COPY_CHECK_SVG =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+  function normalizeGateSeconds(val) {
+    const s = Number(val);
+    return Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+  }
 
   let extensionEnabled = true;
   let hideShorts = false;
@@ -872,7 +881,7 @@
     }
 
     modal.querySelector('#yt-assist-break-msg').textContent =
-      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Step away briefly, then click OK. Playback stays paused until you press play.`;
+      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Step away briefly, then click OK to resume (Autoplay will be turned off).`;
     const taskEl = modal.querySelector('#yt-assist-break-task-text');
     if (taskEl) {
       taskEl.textContent = pickRandomBreakTask();
@@ -882,6 +891,21 @@
     if (host && modal.parentElement !== host) {
       host.appendChild(modal);
     }
+  }
+
+  function disableYouTubeAutoplay() {
+    if (window.location.pathname !== '/watch') {
+      return false;
+    }
+    const stateEl = document.querySelector(
+      '#movie_player .ytp-autonav-toggle-button[aria-checked], button.ytp-autonav-toggle-button[aria-checked], .ytp-autonav-toggle-button[aria-checked]'
+    );
+    if (!stateEl || stateEl.getAttribute('aria-checked') !== 'true') {
+      return false;
+    }
+    const clickTarget = stateEl.closest('button') || stateEl;
+    clickTarget.click();
+    return true;
   }
 
   function dismissBreakModal() {
@@ -898,7 +922,18 @@
       // Ignore
     }
 
+    const turnedOffAutoplay = disableYouTubeAutoplay();
+
+    for (const v of pausedVideosByReminder) {
+      if (v.isConnected && v.paused) {
+        v.play().catch(() => {});
+      }
+    }
     pausedVideosByReminder = [];
+
+    if (turnedOffAutoplay) {
+      showToast('Autoplay turned off');
+    }
   }
 
   function removeOverlay() {
@@ -1712,7 +1747,10 @@
       return;
     }
 
-    const btnSize = 34;
+    const infoBtnRect = getVisibleRect(
+      (player.closest('ytd-reel-video-renderer[is-active]') || player).querySelector('.ytp-cards-button')
+    );
+    const btnSize = infoBtnRect ? Math.round(Math.min(44, Math.max(32, infoBtnRect.height))) : 36;
     const baseMargin = 14;
     const pad = 8;
     const obstacles = [];
@@ -1761,30 +1799,28 @@
       }
     }
 
-    const topSet = new Set([baseMargin, 56, 98, 140]);
-    const rightSet = new Set([baseMargin, 56, 98, 140, 184]);
+    const topSet = new Set([baseMargin, baseMargin + btnSize + pad, baseMargin + (btnSize + pad) * 2, baseMargin + (btnSize + pad) * 3]);
+    const rightSet = new Set([baseMargin]);
     for (const obs of obstacles) {
+      const nextTop = Math.ceil(obs.bottom - playerRect.top) + pad;
+      if (nextTop >= baseMargin && nextTop <= playerRect.height * 0.72 - btnSize) {
+        topSet.add(nextTop);
+      }
       const nextRight = Math.ceil(playerRect.right - obs.left) + pad;
       if (nextRight >= baseMargin && nextRight <= playerRect.width - btnSize - baseMargin) {
         rightSet.add(nextRight);
       }
-      const nextTop = Math.ceil(obs.bottom - playerRect.top) + pad;
-      if (nextTop >= baseMargin && nextTop <= playerRect.height * 0.65 - btnSize) {
-        topSet.add(nextTop);
-      }
     }
 
+    // Shift strictly downwards along the right edge first; only shift left if no vertical slot fits.
+    const sortedTops = Array.from(topSet).sort((a, b) => a - b);
+    const sortedRights = Array.from(rightSet).sort((a, b) => a - b);
     const candidates = [];
-    for (const top of topSet) {
-      for (const right of rightSet) {
-        candidates.push({
-          top,
-          right,
-          score: (top - baseMargin) * 1.4 + (right - baseMargin),
-        });
+    for (const right of sortedRights) {
+      for (const top of sortedTops) {
+        candidates.push({ top, right });
       }
     }
-    candidates.sort((a, b) => a.score - b.score);
 
     let chosen = { top: baseMargin, right: baseMargin };
     for (const cand of candidates) {
@@ -1796,7 +1832,7 @@
       };
       if (
         box.left < playerRect.left + baseMargin ||
-        box.bottom > playerRect.top + playerRect.height * 0.7
+        box.bottom > playerRect.top + playerRect.height * 0.72
       ) {
         continue;
       }
@@ -1806,8 +1842,19 @@
       }
     }
 
-    btn.style.top = `${chosen.top}px`;
-    btn.style.right = `${chosen.right}px`;
+    const sizePx = `${btnSize}px`;
+    const topPx = `${chosen.top}px`;
+    const rightPx = `${chosen.right}px`;
+    if (btn.style.width !== sizePx) {
+      btn.style.width = sizePx;
+      btn.style.height = sizePx;
+    }
+    if (btn.style.top !== topPx) {
+      btn.style.top = topPx;
+    }
+    if (btn.style.right !== rightPx) {
+      btn.style.right = rightPx;
+    }
   }
 
   function ensurePlayerCopyButton() {
@@ -1838,8 +1885,7 @@
       btn.className = 'yt-assist-player-copy';
       btn.title = 'Copy clean link (Shift+click for timestamp)';
       btn.setAttribute('aria-label', 'Copy clean YouTube link');
-      btn.innerHTML =
-        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
+      btn.innerHTML = COPY_LINK_SVG;
       btn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
       });
@@ -1848,15 +1894,11 @@
         e.stopPropagation();
         copyCleanLink(Boolean(e.shiftKey || e.altKey));
         btn.classList.add('copied');
-        const linkSvg =
-          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
-        const checkSvg =
-          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-        btn.innerHTML = checkSvg;
+        btn.innerHTML = COPY_CHECK_SVG;
         clearTimeout(btn._ytCopiedTimer);
         btn._ytCopiedTimer = setTimeout(() => {
           btn.classList.remove('copied');
-          btn.innerHTML = linkSvg;
+          btn.innerHTML = COPY_LINK_SVG;
         }, 1500);
       });
     }
@@ -2197,7 +2239,7 @@
     const backdrop = document.createElement('div');
     backdrop.id = SHORTS_GATE_ID;
     backdrop.className = 'yt-assist-gate-backdrop';
-    const secs = Math.min(60, Math.max(1, Math.round(Number(shortsGateSeconds) || 4)));
+    const secs = normalizeGateSeconds(shortsGateSeconds);
     backdrop.innerHTML = `
       <div class="yt-assist-gate-card${isOverBudget ? ' is-over' : ''}" role="dialog" aria-modal="true" aria-label="Nudge Before Shorts">
         <div class="yt-assist-gate-orb" aria-hidden="true"><span></span></div>
@@ -2257,9 +2299,12 @@
     if (!root) {
       return;
     }
-    if (windDownGrayscale && isInWindDownWindow()) {
-      root.dataset.ytGrayscaleThumbs = '1';
-    } else {
+    const shouldGrayscale = Boolean(windDownGrayscale && isInWindDownWindow());
+    if (shouldGrayscale) {
+      if (root.dataset.ytGrayscaleThumbs !== '1') {
+        root.dataset.ytGrayscaleThumbs = '1';
+      }
+    } else if (root.dataset.ytGrayscaleThumbs) {
       delete root.dataset.ytGrayscaleThumbs;
     }
   }
@@ -2269,9 +2314,12 @@
     if (!root) {
       return;
     }
-    if (enabled || isInWindDownWindow()) {
-      root.dataset.ytHideShorts = '1';
-    } else {
+    const shouldHide = Boolean(enabled || isInWindDownWindow());
+    if (shouldHide) {
+      if (root.dataset.ytHideShorts !== '1') {
+        root.dataset.ytHideShorts = '1';
+      }
+    } else if (root.dataset.ytHideShorts) {
       delete root.dataset.ytHideShorts;
     }
   }
@@ -2512,8 +2560,7 @@
               shortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
             }
             if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
-              const s = Number(localRes[SHORTS_GATE_SECONDS_KEY]);
-              shortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+              shortsGateSeconds = normalizeGateSeconds(localRes[SHORTS_GATE_SECONDS_KEY]);
             }
             if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
               windDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
@@ -2703,8 +2750,7 @@
                   checkShortsFrictionGate();
                 }
                 if (changes[SHORTS_GATE_SECONDS_KEY]) {
-                  const s = Number(changes[SHORTS_GATE_SECONDS_KEY].newValue);
-                  shortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+                  shortsGateSeconds = normalizeGateSeconds(changes[SHORTS_GATE_SECONDS_KEY].newValue);
                 }
                 if (changes[WIND_DOWN_ENABLED_KEY]) {
                   windDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);

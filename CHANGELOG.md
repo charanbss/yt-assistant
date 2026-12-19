@@ -2,6 +2,19 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.8.0] - 2026-12-19
+
+### Added & Improved
+- **Hide Fundraisers Toggle**: Added a live **Hide fundraisers** toggle (`ytHideFundraiser`) in the **General** tab that completely hides the collapsible fundraiser bar and donation shelves on watch pages without requiring a reload.
+- **Break Reminder Auto-Resume + Autoplay Off**: Clicking **OK** on a Break Reminder now resumes playback of the current video and turns YouTube's native **Autoplay** toggle off (if enabled) so the next video doesn't automatically start, showing an `Autoplay turned off` toast.
+- **Copy-Link Button Alignment & Size**:
+  - Updated the hover Clean-Link Copy button to shift **downwards along the right edge** (instead of left) when avoiding YouTube's info button, cards teaser, or top-right overlay (only falling back left if no vertical slot fits).
+  - Sized the button to match YouTube's native `.ytp-cards-button` dynamically (`36px` default, `18px` icon).
+
+### Refactored
+- **Full Export/Import Settings Parity**: Added `hideFundraiser`, `shortsGateEnabled`, `shortsGateSeconds`, `windDownEnabled`, `windDownStartHour`, `windDownEndHour`, and `windDownGrayscale` to JSON Export/Import backups in `src/popup.js`, and updated the version fallback to `2.8.0`.
+- **Cleaner & Lighter Runtime**: Extracted shared `COPY_LINK_SVG` / `COPY_CHECK_SVG` constants and `normalizeGateSeconds()` helper, and skipped redundant DOM writes in `positionPlayerCopyButton()`, `applyHideShorts()`, and `applyGrayscaleThumbs()` when state/coordinates are unchanged.
+
 ## [2.7.0] - 2026-12-19
 
 ### Added & Improved

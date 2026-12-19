@@ -953,8 +953,8 @@ ytd-popup-container.yt-assist-hide-popup {
   top: 14px;
   right: 14px;
   z-index: 65;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -1237,6 +1237,14 @@ html[data-yt-grayscale-thumbs="1"] #secondary #related yt-lockup-view-model:hove
 
 .yt-assist-gate-ok:hover {
   opacity: 0.9;
+}
+
+/* Hide Fundraiser bar and shelves completely when enabled */
+html[data-yt-hide-fundraiser="1"] #yt-cs-fundraiser-bar,
+html[data-yt-hide-fundraiser="1"] .yt-cs-fundraiser-shelf,
+html[data-yt-hide-fundraiser="1"] ytd-donation-shelf-renderer,
+html[data-yt-hide-fundraiser="1"] #donation-shelf {
+  display: none !important;
 }
 
 /* Hide Shorts on Home, Search, and Suggestions when enabled */
