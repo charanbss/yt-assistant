@@ -410,6 +410,23 @@ html[dark] .yt-assist-pill.yt-assist-fullscreen-pill:hover {
   user-select: none;
 }
 
+.yt-assist-pill.yt-assist-floating.yt-assist-dock-ready {
+  border-color: rgba(96, 165, 250, 0.85) !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25), 0 6px 20px rgba(0, 0, 0, 0.3) !important;
+}
+
+.yt-assist-drop-zone {
+  width: 148px;
+  height: 40px;
+  margin-right: 8px;
+  border-radius: 9999px;
+  border: 1.5px dashed rgba(96, 165, 250, 0.78);
+  background: rgba(96, 165, 250, 0.14);
+  box-shadow: inset 0 0 12px rgba(96, 165, 250, 0.18);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 /* Subtle passive budget states: Total (warm orange) vs Shorts (distinct deeper coral) */
 .yt-assist-pill.yt-assist-budget-total-warn,
 html[dark] .yt-assist-pill.yt-assist-budget-total-warn {

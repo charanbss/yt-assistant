@@ -2,6 +2,18 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.9.0] - 2026-12-19
+
+### Added & Improved
+- **Drag-to-Masthead Docking & Pull-Out to Float**:
+  - Drag the **Floating** hero pill up into the YouTube masthead to dock it back into **Masthead** mode (with a subtle blue ring highlight and dashed `#yt-assist-drop-zone` slot cue inside `ytd-masthead #end`).
+  - Reverse gesture: drag the pill out of the masthead (past `12px`) to undock straight into **Floating** mode wherever you release it.
+- **Snap-to-Corners / Edge Magnetism**: Releasing the floating pill within `28px` of any screen edge or corner snaps cleanly to a `16px` margin.
+- **Default Floating Position & Reset**:
+  - Switching to **Floating** from the popup or shortcut always starts at the default bottom-left spot (`left: 16px; bottom: 16px;`) — custom placement is kept only when you pull it out or drag it.
+  - Docking back to **Masthead** clears `ytFloatingPos`; double-clicking the floating pill resets it to default (`Floating position reset` toast).
+  - Automatically re-clamps inside the viewport on `window.resize` so it never gets pushed off-screen.
+
 ## [2.8.0] - 2026-12-19
 
 ### Added & Improved

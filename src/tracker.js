@@ -59,6 +59,7 @@
   const BREAK_MODAL_ID = 'yt-assist-break-modal';
   const SHORTS_GATE_ID = 'yt-assist-shorts-gate';
   const TOAST_ID = 'yt-assist-toast';
+  const DROP_ZONE_ID = 'yt-assist-drop-zone';
   const PLAYER_COPY_ID = 'yt-assist-player-copy';
   const COPY_LINK_SVG =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
@@ -1211,34 +1212,164 @@
     pill.style.right = '';
   }
 
+  function isPillInMasthead(pill, clientY) {
+    const masthead = document.querySelector('ytd-masthead');
+    if (!masthead) {
+      return false;
+    }
+    const mRect = masthead.getBoundingClientRect();
+    if (mRect.height < 20) {
+      return false;
+    }
+    const pRect = pill.getBoundingClientRect();
+    const centerY = pRect.top + pRect.height / 2;
+    return (
+      (clientY >= mRect.top && clientY <= mRect.bottom) ||
+      (centerY >= mRect.top && centerY <= mRect.bottom)
+    );
+  }
+
+  function setMastheadDropZoneVisible(visible) {
+    const existing = document.getElementById(DROP_ZONE_ID);
+    if (!visible) {
+      if (existing) {
+        existing.remove();
+      }
+      return;
+    }
+    const mastheadEnd = document.querySelector('ytd-masthead #end');
+    if (!mastheadEnd) {
+      return;
+    }
+    if (!existing) {
+      const zone = document.createElement('div');
+      zone.id = DROP_ZONE_ID;
+      zone.className = 'yt-assist-drop-zone';
+      zone.setAttribute('aria-hidden', 'true');
+      mastheadEnd.insertBefore(zone, mastheadEnd.firstChild);
+    } else if (existing.parentElement !== mastheadEnd) {
+      mastheadEnd.insertBefore(existing, mastheadEnd.firstChild);
+    }
+  }
+
+  function snapFloatingPosition(left, top, width, height) {
+    const snapDist = 28;
+    const edgeMargin = 16;
+    const maxLeft = Math.max(edgeMargin, window.innerWidth - width - edgeMargin);
+    const maxTop = Math.max(edgeMargin, window.innerHeight - height - edgeMargin);
+    let nextLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - width - 8));
+    let nextTop = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - height - 8));
+
+    if (nextLeft <= edgeMargin + snapDist) {
+      nextLeft = edgeMargin;
+    } else if (nextLeft >= maxLeft - snapDist) {
+      nextLeft = maxLeft;
+    }
+    if (nextTop <= edgeMargin + snapDist) {
+      nextTop = edgeMargin;
+    } else if (nextTop >= maxTop - snapDist) {
+      nextTop = maxTop;
+    }
+    return { left: Math.round(nextLeft), top: Math.round(nextTop) };
+  }
+
+  function resetFloatingPosition(showNotice = false) {
+    floatingPos = null;
+    const pill = document.getElementById(PILL_ID);
+    if (pill && pill.classList.contains('yt-assist-floating')) {
+      clearFloatingPosition(pill);
+    }
+    if (chrome.runtime && chrome.runtime.id) {
+      chrome.storage.local.remove([FLOATING_POS_KEY]);
+    }
+    if (showNotice) {
+      showToast('Floating position reset');
+    }
+  }
+
+  function clampFloatingPositionOnResize() {
+    if (overlayMode !== 'floating' || !floatingPos || document.fullscreenElement) {
+      return;
+    }
+    const pill = document.getElementById(PILL_ID);
+    if (!pill) {
+      return;
+    }
+    const rect = pill.getBoundingClientRect();
+    const clampedLeft = Math.min(
+      Math.max(8, floatingPos.left),
+      Math.max(8, window.innerWidth - rect.width - 8)
+    );
+    const clampedTop = Math.min(
+      Math.max(8, floatingPos.top),
+      Math.max(8, window.innerHeight - rect.height - 8)
+    );
+    if (clampedLeft !== floatingPos.left || clampedTop !== floatingPos.top) {
+      floatingPos = { left: Math.round(clampedLeft), top: Math.round(clampedTop) };
+      pill.style.left = `${floatingPos.left}px`;
+      pill.style.top = `${floatingPos.top}px`;
+      pill.style.bottom = 'auto';
+      pill.style.right = 'auto';
+    }
+  }
+
   function attachPillDrag(pill) {
-    pill.addEventListener('pointerdown', (e) => {
+    pill.addEventListener('dblclick', (e) => {
       if (
-        e.button !== 0 ||
         document.fullscreenElement ||
         !pill.classList.contains('yt-assist-floating') ||
         e.target.closest('#yt-a-fs-hide')
       ) {
         return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      resetFloatingPosition(true);
+    });
 
+    pill.addEventListener('pointerdown', (e) => {
+      if (
+        e.button !== 0 ||
+        document.fullscreenElement ||
+        overlayMode === 'off' ||
+        e.target.closest('#yt-a-fs-hide')
+      ) {
+        return;
+      }
+
+      const startedInMasthead = !pill.classList.contains('yt-assist-floating');
       const startX = e.clientX;
       const startY = e.clientY;
       const rect = pill.getBoundingClientRect();
       const origLeft = rect.left;
       const origTop = rect.top;
       let dragging = false;
+      let undockedFromMasthead = false;
 
       const onMove = (moveEvent) => {
         const dx = moveEvent.clientX - startX;
         const dy = moveEvent.clientY - startY;
-        if (!dragging && Math.hypot(dx, dy) > 4) {
+        const dist = Math.hypot(dx, dy);
+
+        if (!dragging) {
+          const threshold = startedInMasthead ? 12 : 4;
+          if (dist <= threshold) {
+            return;
+          }
           dragging = true;
+          if (startedInMasthead) {
+            undockedFromMasthead = true;
+            overlayMode = 'floating';
+            lastActiveOverlayMode = 'floating';
+            pill.classList.remove('yt-assist-fullscreen-pill');
+            pill.classList.add('yt-assist-floating');
+            if (document.body && pill.parentElement !== document.body) {
+              document.body.appendChild(pill);
+            }
+          }
           pill.classList.add('yt-assist-dragging');
         }
-        if (!dragging) {
-          return;
-        }
+
         const left = Math.min(Math.max(8, origLeft + dx), Math.max(8, window.innerWidth - rect.width - 8));
         const top = Math.min(Math.max(8, origTop + dy), Math.max(8, window.innerHeight - rect.height - 8));
         pill.style.left = `${left}px`;
@@ -1246,6 +1377,12 @@
         pill.style.bottom = 'auto';
         pill.style.right = 'auto';
         floatingPos = { left, top };
+
+        const overMasthead = Boolean(
+          document.querySelector('ytd-masthead #end') && isPillInMasthead(pill, moveEvent.clientY)
+        );
+        pill.classList.toggle('yt-assist-dock-ready', overMasthead);
+        setMastheadDropZoneVisible(overMasthead);
 
         if (isPopoverOpen) {
           const pop = document.getElementById(POPOVER_ID);
@@ -1255,15 +1392,53 @@
         }
       };
 
-      const onUp = () => {
+      const onUp = (upEvent) => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
+        setMastheadDropZoneVisible(false);
+
         if (dragging) {
-          pill.classList.remove('yt-assist-dragging');
+          const shouldDock = Boolean(
+            document.querySelector('ytd-masthead #end') && isPillInMasthead(pill, upEvent.clientY)
+          );
+          pill.classList.remove('yt-assist-dragging', 'yt-assist-dock-ready');
           suppressNextPillClick = true;
+
+          if (shouldDock) {
+            overlayMode = 'masthead';
+            lastActiveOverlayMode = 'masthead';
+            floatingPos = null;
+            if (chrome.runtime && chrome.runtime.id) {
+              chrome.storage.local.set({
+                [OVERLAY_MODE_KEY]: 'masthead',
+                [LAST_ACTIVE_OVERLAY_KEY]: 'masthead',
+              });
+              chrome.storage.local.remove([FLOATING_POS_KEY]);
+            }
+            renderOverlay();
+            if (!undockedFromMasthead) {
+              showToast('Docked to masthead');
+            }
+            return;
+          }
+
+          floatingPos = snapFloatingPosition(floatingPos.left, floatingPos.top, rect.width, rect.height);
+          pill.style.left = `${floatingPos.left}px`;
+          pill.style.top = `${floatingPos.top}px`;
+          pill.style.bottom = 'auto';
+          pill.style.right = 'auto';
+
           if (chrome.runtime && chrome.runtime.id) {
-            chrome.storage.local.set({ [FLOATING_POS_KEY]: floatingPos });
+            const patch = { [FLOATING_POS_KEY]: floatingPos };
+            if (undockedFromMasthead) {
+              patch[OVERLAY_MODE_KEY] = 'floating';
+              patch[LAST_ACTIVE_OVERLAY_KEY] = 'floating';
+            }
+            chrome.storage.local.set(patch);
+          }
+          if (undockedFromMasthead) {
+            showToast('Undocked to floating');
           }
         }
       };
@@ -2039,6 +2214,7 @@
       });
     });
 
+    window.addEventListener('resize', clampFloatingPositionOnResize);
     window.addEventListener('pagehide', () => {
       removeTabFromRegistry();
       flushToLocalBackupSync();
@@ -2705,9 +2881,17 @@
                   renderOverlay();
                 }
                 if (changes[OVERLAY_MODE_KEY]) {
+                  const prevMode = overlayMode;
                   overlayMode = changes[OVERLAY_MODE_KEY].newValue || 'masthead';
                   if (overlayMode === 'masthead' || overlayMode === 'floating') {
                     lastActiveOverlayMode = overlayMode;
+                  }
+                  if (overlayMode !== prevMode && (overlayMode === 'masthead' || overlayMode === 'floating')) {
+                    // Always reset to default spot when switching via popup/shortcut (not drag pull-out).
+                    if (!changes[FLOATING_POS_KEY]) {
+                      floatingPos = null;
+                      chrome.storage.local.remove([FLOATING_POS_KEY]);
+                    }
                   }
                   renderOverlay();
                 }
