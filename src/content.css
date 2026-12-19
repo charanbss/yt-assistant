@@ -989,8 +989,9 @@ ytd-popup-container.yt-assist-hide-popup {
   transition: opacity 0.18s ease, top 0.16s ease, right 0.16s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.html5-video-player:hover > .yt-assist-player-copy,
-#shorts-player:hover > .yt-assist-player-copy {
+.html5-video-player[data-yt-copy-active="1"]:not(.ytp-autohide) > .yt-assist-player-copy,
+#shorts-player[data-yt-copy-active="1"] > .yt-assist-player-copy,
+.yt-assist-player-copy:focus-visible {
   opacity: 0.92;
   pointer-events: auto;
 }

@@ -2081,13 +2081,34 @@
     if (!player.dataset.ytAssistCopyHoverBound) {
       player.dataset.ytAssistCopyHoverBound = '1';
       let lastMoveCheck = 0;
+      let hideTimer = null;
+
+      const scheduleHide = () => {
+        if (hideTimer !== null) {
+          clearTimeout(hideTimer);
+        }
+        hideTimer = setTimeout(() => {
+          delete player.dataset.ytCopyActive;
+          hideTimer = null;
+        }, 2500);
+      };
+
+      const markCopyActive = () => {
+        if (player.dataset.ytCopyActive !== '1') {
+          player.dataset.ytCopyActive = '1';
+        }
+        scheduleHide();
+      };
+
       player.addEventListener('pointerenter', () => {
+        markCopyActive();
         const currentBtn = document.getElementById(PLAYER_COPY_ID);
         if (currentBtn && currentBtn.parentElement === player) {
           positionPlayerCopyButton(player, currentBtn);
         }
       });
       player.addEventListener('mousemove', () => {
+        markCopyActive();
         const now = Date.now();
         if (now - lastMoveCheck < 150) {
           return;
@@ -2097,6 +2118,13 @@
         if (currentBtn && currentBtn.parentElement === player) {
           positionPlayerCopyButton(player, currentBtn);
         }
+      });
+      player.addEventListener('pointerleave', () => {
+        if (hideTimer !== null) {
+          clearTimeout(hideTimer);
+          hideTimer = null;
+        }
+        delete player.dataset.ytCopyActive;
       });
     }
 

@@ -2,6 +2,11 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.9.1] - 2026-12-19
+
+### Fixed
+- **Copy-Link Button Auto-Hide**: Now requires active hover + mouse movement (`data-yt-copy-active`), fading out after `2.5s` of stillness, on `pointerleave`, or right alongside YouTube's player controls (`.ytp-autohide`).
+
 ## [2.9.0] - 2026-12-19
 
 ### Added & Improved
