@@ -21,9 +21,11 @@
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
+  const SHORTS_GATE_SECONDS_KEY = 'ytShortsGateSeconds';
   const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
   const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
   const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
+  const WIND_DOWN_GRAYSCALE_KEY = 'ytWindDownGrayscale';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -78,9 +80,11 @@
   let shortsBudgetMinutes = 0;
   let shortsCountBudget = 0;
   let shortsGateEnabled = false;
+  let shortsGateSeconds = 4;
   let windDownEnabled = false;
   let windDownStartHour = 23;
   let windDownEndHour = 7;
+  let windDownGrayscale = false;
   let lastPathWasShorts = false;
   let isShortsGateOpen = false;
   let shortsGateAutoCloseTimer = null;
@@ -868,7 +872,7 @@
     }
 
     modal.querySelector('#yt-assist-break-msg').textContent =
-      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Step away briefly, then click OK to resume.`;
+      `You've spent ${formatShortDuration(elapsedMs)} on YouTube. Step away briefly, then click OK. Playback stays paused until you press play.`;
     const taskEl = modal.querySelector('#yt-assist-break-task-text');
     if (taskEl) {
       taskEl.textContent = pickRandomBreakTask();
@@ -894,11 +898,6 @@
       // Ignore
     }
 
-    for (const v of pausedVideosByReminder) {
-      if (v.isConnected && v.paused) {
-        v.play().catch(() => {});
-      }
-    }
     pausedVideosByReminder = [];
   }
 
@@ -1129,7 +1128,7 @@
         </svg>
         <span id="yt-a-hero-count">0</span>
       </span>
-      <span class="yt-assist-winddown-badge" id="yt-a-winddown-badge" hidden title="Wind-down quiet window active">🌙 Sleep</span>
+      <span class="yt-assist-winddown-badge" id="yt-a-winddown-badge" hidden title="Quiet Hours active">🌙 Quiet</span>
       <span class="yt-assist-sep"></span>
       <span class="yt-assist-metric" title="Overall YouTube time today">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1342,6 +1341,7 @@
     }
     pill.classList.toggle('yt-assist-winddown-active', inWindDown);
     applyHideShorts(hideShorts);
+    applyGrayscaleThumbs();
 
     applyPillBudgetState(pill, today);
 
@@ -2197,12 +2197,14 @@
     const backdrop = document.createElement('div');
     backdrop.id = SHORTS_GATE_ID;
     backdrop.className = 'yt-assist-gate-backdrop';
+    const secs = Math.min(60, Math.max(1, Math.round(Number(shortsGateSeconds) || 4)));
     backdrop.innerHTML = `
-      <div class="yt-assist-gate-card" role="dialog" aria-modal="true" aria-label="Nudge Before Shorts">
+      <div class="yt-assist-gate-card${isOverBudget ? ' is-over' : ''}" role="dialog" aria-modal="true" aria-label="Nudge Before Shorts">
+        <div class="yt-assist-gate-orb" aria-hidden="true"><span></span></div>
         ${isOverBudget ? '<span class="yt-assist-gate-badge">Shorts budget reached</span>' : ''}
         <h3 class="yt-assist-gate-title">Pause, take a breather</h3>
         <p class="yt-assist-gate-text">Do we really need Shorts right now?</p>
-        ${!isOverBudget ? '<div class="yt-assist-gate-progress" aria-hidden="true"><i></i></div>' : ''}
+        ${!isOverBudget ? `<div class="yt-assist-gate-progress" aria-hidden="true"><i style="transition: width ${secs}s linear;"></i></div><span class="yt-assist-gate-timer" id="yt-a-gate-timer">Auto-closes in ${secs}s</span>` : ''}
         <div class="yt-assist-gate-actions">
           <button type="button" class="yt-assist-gate-home" id="yt-a-gate-home">Back to Home</button>
           <button type="button" class="yt-assist-gate-ok" id="yt-a-gate-ok">${isOverBudget ? 'OK' : 'Continue'}</button>
@@ -2222,14 +2224,43 @@
 
     if (!isOverBudget) {
       const bar = backdrop.querySelector('.yt-assist-gate-progress > i');
+      const timerEl = backdrop.querySelector('#yt-a-gate-timer');
       if (bar) {
         requestAnimationFrame(() => {
-          bar.style.width = '0%';
+          requestAnimationFrame(() => {
+            bar.style.width = '0%';
+          });
         });
       }
+      let remaining = secs;
+      const countdown = setInterval(() => {
+        if (!isShortsGateOpen || !timerEl || !timerEl.isConnected) {
+          clearInterval(countdown);
+          return;
+        }
+        remaining -= 1;
+        if (remaining > 0) {
+          timerEl.textContent = `Auto-closes in ${remaining}s`;
+        } else {
+          clearInterval(countdown);
+        }
+      }, 1000);
       shortsGateAutoCloseTimer = setTimeout(() => {
+        clearInterval(countdown);
         closeShortsGate(true);
-      }, 4000);
+      }, secs * 1000);
+    }
+  }
+
+  function applyGrayscaleThumbs() {
+    const root = document.documentElement;
+    if (!root) {
+      return;
+    }
+    if (windDownGrayscale && isInWindDownWindow()) {
+      root.dataset.ytGrayscaleThumbs = '1';
+    } else {
+      delete root.dataset.ytGrayscaleThumbs;
     }
   }
 
@@ -2425,9 +2456,11 @@
             SHORTS_BUDGET_KEY,
             SHORTS_COUNT_BUDGET_KEY,
             SHORTS_GATE_KEY,
+            SHORTS_GATE_SECONDS_KEY,
             WIND_DOWN_ENABLED_KEY,
             WIND_DOWN_START_KEY,
             WIND_DOWN_END_KEY,
+            WIND_DOWN_GRAYSCALE_KEY,
             BREAK_STATE_KEY,
             LAST_TICK_AT_KEY,
             LAST_RESET_AT_KEY,
@@ -2478,6 +2511,10 @@
             if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_KEY)) {
               shortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
             }
+            if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
+              const s = Number(localRes[SHORTS_GATE_SECONDS_KEY]);
+              shortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+            }
             if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
               windDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
             }
@@ -2487,7 +2524,11 @@
             if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_END_KEY)) {
               windDownEndHour = Number(localRes[WIND_DOWN_END_KEY]);
             }
+            if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_GRAYSCALE_KEY)) {
+              windDownGrayscale = Boolean(localRes[WIND_DOWN_GRAYSCALE_KEY]);
+            }
             applyHideShorts(hideShorts);
+            applyGrayscaleThumbs();
             hourlyUsage = migrateLegacyDaysIfNeeded(localRes);
             currentSession = localRes[CURRENT_SESSION_KEY] || null;
             breakState = localRes[BREAK_STATE_KEY] || { elapsedMs: 0, lastTickAt: Date.now() };
@@ -2661,20 +2702,31 @@
                   shortsGateEnabled = Boolean(changes[SHORTS_GATE_KEY].newValue);
                   checkShortsFrictionGate();
                 }
+                if (changes[SHORTS_GATE_SECONDS_KEY]) {
+                  const s = Number(changes[SHORTS_GATE_SECONDS_KEY].newValue);
+                  shortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+                }
                 if (changes[WIND_DOWN_ENABLED_KEY]) {
                   windDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);
                   applyHideShorts(hideShorts);
+                  applyGrayscaleThumbs();
                   renderOverlay();
                 }
                 if (changes[WIND_DOWN_START_KEY]) {
                   windDownStartHour = Number(changes[WIND_DOWN_START_KEY].newValue ?? 23);
                   applyHideShorts(hideShorts);
+                  applyGrayscaleThumbs();
                   renderOverlay();
                 }
                 if (changes[WIND_DOWN_END_KEY]) {
                   windDownEndHour = Number(changes[WIND_DOWN_END_KEY].newValue ?? 7);
                   applyHideShorts(hideShorts);
+                  applyGrayscaleThumbs();
                   renderOverlay();
+                }
+                if (changes[WIND_DOWN_GRAYSCALE_KEY]) {
+                  windDownGrayscale = Boolean(changes[WIND_DOWN_GRAYSCALE_KEY].newValue);
+                  applyGrayscaleThumbs();
                 }
               });
             }

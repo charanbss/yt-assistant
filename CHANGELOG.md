@@ -2,6 +2,19 @@
 
 All notable changes to **YT Assistant** are documented in this file.
 
+## [2.7.0] - 2026-12-19
+
+### Added & Improved
+- **Editable & Animated Nudge Before Shorts**:
+  - Added a numerical **Auto-close (sec)** field (`ytShortsGateSeconds`, `1`–`60` seconds, default `4`) right beneath **Nudge Before Shorts** in the **General** tab.
+  - Upgraded the overlay with smooth fade/scale entrance animations, a gentle pulsing breathing orb, a glowing countdown bar, and a live `Auto-closes in Xs` timer (under budget). Over-budget nudges keep the coral-amber alert orb and require clicking **OK** or **Back to Home**.
+- **Quiet Hours (Renamed from Wind-down) + Grayscale Thumbnails**:
+  - Renamed **Wind-down** to **Quiet Hours** in the **Limits** tab and updated the pill badge to `🌙 Quiet` (existing saved schedule preserved).
+  - Added a **Grayscale thumbnails** toggle (`ytWindDownGrayscale`) inside **Quiet Hours** that desaturates Home, Search, and Sidebar suggestion thumbnails during Quiet Hours (softening subtly on hover).
+
+### Changed
+- **Break Reminders Keep Playback Paused**: Clicking **OK** on a Break Reminder now keeps paused videos paused until you manually press play (instead of auto-resuming).
+
 ## [2.6.2] - 2026-12-19
 
 ### Fixed

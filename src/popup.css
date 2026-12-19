@@ -425,6 +425,16 @@ body {
   gap: 10px;
 }
 
+.inline-num-row {
+  padding-top: 1px;
+}
+
+.num-input-sm {
+  width: 64px;
+  padding: 4px 7px;
+  text-align: center;
+}
+
 .toggle-label {
   font-size: 12px;
   font-weight: 500;

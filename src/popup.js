@@ -24,9 +24,11 @@
   const SHORTS_BUDGET_KEY = 'ytShortsBudgetMinutes';
   const SHORTS_COUNT_BUDGET_KEY = 'ytShortsCountBudget';
   const SHORTS_GATE_KEY = 'ytShortsGateEnabled';
+  const SHORTS_GATE_SECONDS_KEY = 'ytShortsGateSeconds';
   const WIND_DOWN_ENABLED_KEY = 'ytWindDownEnabled';
   const WIND_DOWN_START_KEY = 'ytWindDownStartHour';
   const WIND_DOWN_END_KEY = 'ytWindDownEndHour';
+  const WIND_DOWN_GRAYSCALE_KEY = 'ytWindDownGrayscale';
   const BREAK_STATE_KEY = 'ytBreakState';
   const LAST_TICK_AT_KEY = 'ytLastGlobalTickAt';
   const LAST_RESET_AT_KEY = 'ytLastResetAt';
@@ -71,7 +73,9 @@
   const autoExpandCheckbox = document.getElementById('auto-expand-checkbox');
   const hideShortsCheckbox = document.getElementById('hide-shorts-checkbox');
   const shortsGateCheckbox = document.getElementById('shorts-gate-checkbox');
+  const shortsGateSecondsInput = document.getElementById('shorts-gate-seconds-input');
   const windDownCheckbox = document.getElementById('wind-down-checkbox');
+  const windDownGrayscaleCheckbox = document.getElementById('wind-down-grayscale-checkbox');
   const windDownStartSelect = document.getElementById('wind-down-start-select');
   const windDownEndSelect = document.getElementById('wind-down-end-select');
   const streakBadge = document.getElementById('streak-badge');
@@ -122,7 +126,9 @@
   let savedShortsBudgetMinutes = 0;
   let savedShortsCountBudget = 0;
   let savedShortsGateEnabled = false;
+  let savedShortsGateSeconds = 4;
   let savedWindDownEnabled = false;
+  let savedWindDownGrayscale = false;
   let savedWindDownStartHour = 23;
   let savedWindDownEndHour = 7;
   let savedTheme = 'auto';
@@ -528,9 +534,11 @@
       SHORTS_BUDGET_KEY,
       SHORTS_COUNT_BUDGET_KEY,
       SHORTS_GATE_KEY,
+      SHORTS_GATE_SECONDS_KEY,
       WIND_DOWN_ENABLED_KEY,
       WIND_DOWN_START_KEY,
       WIND_DOWN_END_KEY,
+      WIND_DOWN_GRAYSCALE_KEY,
     ],
     (localRes) => {
       if (Object.prototype.hasOwnProperty.call(localRes, DAY_START_HOUR_KEY)) {
@@ -566,8 +574,15 @@
       if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_KEY)) {
         savedShortsGateEnabled = Boolean(localRes[SHORTS_GATE_KEY]);
       }
+      if (Object.prototype.hasOwnProperty.call(localRes, SHORTS_GATE_SECONDS_KEY)) {
+        const s = Number(localRes[SHORTS_GATE_SECONDS_KEY]);
+        savedShortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+      }
       if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_ENABLED_KEY)) {
         savedWindDownEnabled = Boolean(localRes[WIND_DOWN_ENABLED_KEY]);
+      }
+      if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_GRAYSCALE_KEY)) {
+        savedWindDownGrayscale = Boolean(localRes[WIND_DOWN_GRAYSCALE_KEY]);
       }
       if (Object.prototype.hasOwnProperty.call(localRes, WIND_DOWN_START_KEY)) {
         savedWindDownStartHour = Number(localRes[WIND_DOWN_START_KEY]);
@@ -582,8 +597,14 @@
       if (shortsGateCheckbox) {
         shortsGateCheckbox.checked = savedShortsGateEnabled;
       }
+      if (shortsGateSecondsInput) {
+        shortsGateSecondsInput.value = String(savedShortsGateSeconds);
+      }
       if (windDownCheckbox) {
         windDownCheckbox.checked = savedWindDownEnabled;
+      }
+      if (windDownGrayscaleCheckbox) {
+        windDownGrayscaleCheckbox.checked = savedWindDownGrayscale;
       }
       if (windDownStartSelect) {
         windDownStartSelect.value = String(savedWindDownStartHour);
@@ -666,10 +687,23 @@
             shortsGateCheckbox.checked = savedShortsGateEnabled;
           }
         }
+        if (changes[SHORTS_GATE_SECONDS_KEY]) {
+          const s = Number(changes[SHORTS_GATE_SECONDS_KEY].newValue);
+          savedShortsGateSeconds = Number.isFinite(s) ? Math.min(60, Math.max(1, Math.round(s))) : 4;
+          if (shortsGateSecondsInput) {
+            shortsGateSecondsInput.value = String(savedShortsGateSeconds);
+          }
+        }
         if (changes[WIND_DOWN_ENABLED_KEY]) {
           savedWindDownEnabled = Boolean(changes[WIND_DOWN_ENABLED_KEY].newValue);
           if (windDownCheckbox) {
             windDownCheckbox.checked = savedWindDownEnabled;
+          }
+        }
+        if (changes[WIND_DOWN_GRAYSCALE_KEY]) {
+          savedWindDownGrayscale = Boolean(changes[WIND_DOWN_GRAYSCALE_KEY].newValue);
+          if (windDownGrayscaleCheckbox) {
+            windDownGrayscaleCheckbox.checked = savedWindDownGrayscale;
           }
         }
         if (changes[WIND_DOWN_START_KEY]) {
@@ -1278,10 +1312,28 @@
     });
   }
 
+  if (shortsGateSecondsInput) {
+    const commitGateSeconds = () => {
+      const num = Number(shortsGateSecondsInput.value);
+      savedShortsGateSeconds = Number.isFinite(num) ? Math.min(60, Math.max(1, Math.round(num))) : 4;
+      shortsGateSecondsInput.value = String(savedShortsGateSeconds);
+      chrome.storage.local.set({ [SHORTS_GATE_SECONDS_KEY]: savedShortsGateSeconds });
+    };
+    shortsGateSecondsInput.addEventListener('change', commitGateSeconds);
+    shortsGateSecondsInput.addEventListener('blur', commitGateSeconds);
+  }
+
   if (windDownCheckbox) {
     windDownCheckbox.addEventListener('change', () => {
       savedWindDownEnabled = windDownCheckbox.checked;
       chrome.storage.local.set({ [WIND_DOWN_ENABLED_KEY]: savedWindDownEnabled });
+    });
+  }
+
+  if (windDownGrayscaleCheckbox) {
+    windDownGrayscaleCheckbox.addEventListener('change', () => {
+      savedWindDownGrayscale = windDownGrayscaleCheckbox.checked;
+      chrome.storage.local.set({ [WIND_DOWN_GRAYSCALE_KEY]: savedWindDownGrayscale });
     });
   }
 

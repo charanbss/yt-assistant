@@ -110,6 +110,10 @@
               <span class="slider"></span>
             </label>
           </div>
+          <div class="toggle-row inline-num-row">
+            <label for="shorts-gate-seconds-input" class="field-sub-label">Auto-close (sec)</label>
+            <input type="number" id="shorts-gate-seconds-input" class="num-input num-input-sm" min="1" max="60" step="1" value="4" aria-label="Nudge auto-close duration in seconds" />
+          </div>
         </section>
       </div>
 
@@ -195,14 +199,21 @@
 
         <details class="card accordion">
           <summary class="accordion-summary">
-            <span>Wind-down</span>
+            <span>Quiet Hours</span>
             <span class="chevron" aria-hidden="true"></span>
           </summary>
           <div class="accordion-body accordion-stack">
             <div class="toggle-row">
-              <span class="toggle-label">Quiet window</span>
-              <label class="switch" aria-label="Enable wind-down quiet window">
+              <span class="toggle-label">Enable schedule</span>
+              <label class="switch" aria-label="Enable Quiet Hours schedule">
                 <input type="checkbox" id="wind-down-checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <span class="toggle-label">Grayscale thumbnails</span>
+              <label class="switch" aria-label="Grayscale Home and suggestions thumbnails during Quiet Hours">
+                <input type="checkbox" id="wind-down-grayscale-checkbox" />
                 <span class="slider"></span>
               </label>
             </div>
